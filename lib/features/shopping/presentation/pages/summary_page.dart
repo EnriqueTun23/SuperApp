@@ -1,11 +1,9 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../application/shopping_scope.dart';
-import '../../domain/entities/shopping_item.dart';
 import '../atoms/primary_button.dart';
+import '../molecules/purchase_summary_group.dart';
 
 const _storeOptions = [
   'Neto',
@@ -114,14 +112,14 @@ class _SummaryPageState extends State<SummaryPage> {
             decoration: const InputDecoration(labelText: 'Super'),
           ),
           const SizedBox(height: 16),
-          _SummaryGroup(
+          PurchaseSummaryGroup(
             title: 'Articulos que SI hubo',
             color: AppTheme.primary,
             items: found,
             showPrices: true,
           ),
           const SizedBox(height: 16),
-          _SummaryGroup(
+          PurchaseSummaryGroup(
             title: 'Articulos que NO hubo',
             color: AppTheme.danger,
             items: missing,
@@ -157,81 +155,5 @@ class _SummaryPageState extends State<SummaryPage> {
         ],
       ),
     );
-  }
-}
-
-class _SummaryGroup extends StatelessWidget {
-  const _SummaryGroup({
-    required this.title,
-    required this.color,
-    required this.items,
-    this.showPrices = false,
-  });
-
-  final String title;
-  final Color color;
-  final List<ShoppingItem> items;
-  final bool showPrices;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceHigh,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.check_circle_outline, color: color, size: 18),
-              const SizedBox(width: 8),
-              Text(
-                '$title (${items.length})',
-                style: TextStyle(color: color, fontWeight: FontWeight.w800),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          if (items.isEmpty)
-            const Text('Sin articulos.')
-          else
-            ...items.map(
-              (item) => ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: item.product.imageBase64 == null
-                    ? Text(
-                        item.product.icon,
-                        style: const TextStyle(fontSize: 24),
-                      )
-                    : ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Image.memory(
-                          base64Decode(item.product.imageBase64!),
-                          width: 34,
-                          height: 34,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                title: Text(item.product.name),
-                subtitle: Text(_formatQuantity(item.quantity)),
-                trailing: showPrices
-                    ? Text(
-                        '\$${(item.quantity * item.actualPrice).toStringAsFixed(2)}',
-                      )
-                    : Icon(Icons.cancel, color: color, size: 18),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  String _formatQuantity(double value) {
-    if (value == value.roundToDouble()) return value.toInt().toString();
-    return value.toStringAsFixed(1);
   }
 }
