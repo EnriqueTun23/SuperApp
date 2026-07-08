@@ -21,6 +21,7 @@ void main() {
     DeleteCatalogProduct(repository),
     TogglePurchasedItem(repository),
     DeleteShoppingItem(repository),
+    ReorderShoppingItems(repository),
     UpdateShoppingItemDetails(repository),
     SavePurchase(repository),
     ClearCurrentPurchase(repository),

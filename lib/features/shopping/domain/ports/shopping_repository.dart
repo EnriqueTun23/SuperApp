@@ -14,6 +14,7 @@ abstract interface class ShoppingRepository {
   );
   Future<void> deleteCatalogProduct(String productId);
   Future<void> deleteItem(String itemId);
+  Future<void> reorderItems(List<String> itemIds);
   Future<void> updateItemDetails(
     String itemId,
     double quantity,

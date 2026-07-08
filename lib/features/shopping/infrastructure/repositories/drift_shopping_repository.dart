@@ -165,6 +165,24 @@ class DriftShoppingRepository implements ShoppingRepository {
   }
 
   @override
+  Future<void> reorderItems(List<String> itemIds) async {
+    await _ensureSeeded();
+    final start = DateTime.now().subtract(Duration(days: itemIds.length));
+
+    await _database.transaction(() async {
+      for (var index = 0; index < itemIds.length; index += 1) {
+        await (_database.update(
+          _database.shoppingItems,
+        )..where((row) => row.id.equals(itemIds[index]))).write(
+          ShoppingItemsCompanion(
+            createdAt: Value(start.add(Duration(milliseconds: index))),
+          ),
+        );
+      }
+    });
+  }
+
+  @override
   Future<PurchaseSummary> savePurchase(
     double total,
     String storeName,

@@ -93,10 +93,10 @@ class ProductTile extends StatelessWidget {
           ),
           if (showPrice)
             Padding(
-              padding: const EdgeInsets.only(right: 14),
+              padding: EdgeInsets.only(right: trailing == null ? 14 : 8),
               child: Text('\$${totalPrice.toStringAsFixed(2)}'),
-            )
-          else
+            ),
+          if (!showPrice || trailing != null)
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child:

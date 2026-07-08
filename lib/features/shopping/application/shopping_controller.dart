@@ -16,6 +16,7 @@ class ShoppingController extends ChangeNotifier {
     this._deleteCatalogProduct,
     this._togglePurchasedItem,
     this._deleteShoppingItem,
+    this._reorderShoppingItems,
     this._updateShoppingItemDetails,
     this._savePurchase,
     this._clearCurrentPurchase,
@@ -30,6 +31,7 @@ class ShoppingController extends ChangeNotifier {
   final DeleteCatalogProduct _deleteCatalogProduct;
   final TogglePurchasedItem _togglePurchasedItem;
   final DeleteShoppingItem _deleteShoppingItem;
+  final ReorderShoppingItems _reorderShoppingItems;
   final UpdateShoppingItemDetails _updateShoppingItemDetails;
   final SavePurchase _savePurchase;
   final ClearCurrentPurchase _clearCurrentPurchase;
@@ -161,6 +163,30 @@ class ShoppingController extends ChangeNotifier {
 
   Future<void> deleteItem(String itemId) async {
     await _deleteShoppingItem(itemId);
+    await refresh();
+  }
+
+  Future<void> reorderItems(
+    List<ShoppingItem> sectionItems,
+    int oldIndex,
+    int newIndex,
+  ) async {
+    if (oldIndex == newIndex) return;
+
+    final reorderedSection = [...sectionItems];
+    final movedItem = reorderedSection.removeAt(oldIndex);
+    reorderedSection.insert(newIndex, movedItem);
+
+    final sectionIds = sectionItems.map((item) => item.id).toSet();
+    final reorderedIds = reorderedSection.map((item) => item.id).toList();
+    var reorderedIndex = 0;
+
+    final orderedItemIds = items.map((item) {
+      if (!sectionIds.contains(item.id)) return item.id;
+      return reorderedIds[reorderedIndex++];
+    }).toList();
+
+    await _reorderShoppingItems(orderedItemIds);
     await refresh();
   }
 

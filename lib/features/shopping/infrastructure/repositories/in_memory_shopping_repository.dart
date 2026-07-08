@@ -111,6 +111,14 @@ class InMemoryShoppingRepository implements ShoppingRepository {
   }
 
   @override
+  Future<void> reorderItems(List<String> itemIds) async {
+    final itemsById = {for (final item in _items) item.id: item};
+    _items
+      ..clear()
+      ..addAll(itemIds.map((id) => itemsById[id]).whereType<ShoppingItem>());
+  }
+
+  @override
   Future<void> updateItemDetails(
     String itemId,
     double quantity,

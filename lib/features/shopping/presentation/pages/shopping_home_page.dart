@@ -90,12 +90,22 @@ class ShoppingHomePage extends StatelessWidget {
                     items: controller.pendingItems,
                     onToggle: (item) => _toggleItem(context, item),
                     onDelete: (item) => _deleteItem(context, item),
+                    onReorder: (oldIndex, newIndex) => controller.reorderItems(
+                      controller.pendingItems,
+                      oldIndex,
+                      newIndex,
+                    ),
                   ),
                   ListSection(
                     title: 'Comprados',
                     items: controller.purchasedItems,
                     onToggle: (item) => _toggleItem(context, item),
                     onDelete: (item) => _deleteItem(context, item),
+                    onReorder: (oldIndex, newIndex) => controller.reorderItems(
+                      controller.purchasedItems,
+                      oldIndex,
+                      newIndex,
+                    ),
                     showPrice: true,
                   ),
                   const SizedBox(height: 12),
