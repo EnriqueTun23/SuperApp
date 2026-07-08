@@ -218,7 +218,7 @@ class ShoppingController extends ChangeNotifier {
       '🥬 Frutas y Verduras' || 'Frutas y verduras' => '🥬',
       '🥩 Carnes' => '🥩',
       '🐟 Pescados' => '🐟',
-      '🥛 Lácteos' || 'Lacteos' => '🥛',
+      '🥛 Lácteos' || 'Lácteos' => '🥛',
       '🍞 Panadería' => '🍞',
       '🍚 Abarrotes' || 'Despensa' => '🍚',
       '🥫 Enlatados' => '🥫',

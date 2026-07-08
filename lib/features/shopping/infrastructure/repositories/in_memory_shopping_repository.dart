@@ -10,7 +10,7 @@ class InMemoryShoppingRepository implements ShoppingRepository {
     Product(
       id: 'leche',
       name: 'Leche',
-      category: 'Lacteos',
+      category: 'Lácteos',
       icon: '🥛',
       defaultQuantity: 1,
       defaultUnit: 'pza',
@@ -19,7 +19,7 @@ class InMemoryShoppingRepository implements ShoppingRepository {
     Product(
       id: 'huevos',
       name: 'Huevos',
-      category: 'Lacteos',
+      category: 'Lácteos',
       icon: '🥚',
       defaultQuantity: 1,
       defaultUnit: 'docena',

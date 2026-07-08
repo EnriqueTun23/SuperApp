@@ -85,6 +85,8 @@ class ShoppingHomePage extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
+                  const SizedBox(height: 14),
+                  _PurchasedTotal(total: controller.suggestedTotal),
                   ListSection(
                     title: 'Por comprar',
                     items: controller.pendingItems,
@@ -203,6 +205,47 @@ class ShoppingHomePage extends StatelessWidget {
       details.quantity,
       item.unit,
       details.actualPrice,
+    );
+  }
+}
+
+class _PurchasedTotal extends StatelessWidget {
+  const _PurchasedTotal({required this.total});
+
+  final double total;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceHigh,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.04)),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.payments_outlined,
+            color: AppTheme.primary,
+            size: 22,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Gastado hasta ahora',
+              style: textTheme.bodyMedium?.copyWith(color: AppTheme.mutedText),
+            ),
+          ),
+          Text(
+            '\$${total.toStringAsFixed(2)}',
+            style: textTheme.titleLarge?.copyWith(color: AppTheme.primary),
+          ),
+        ],
+      ),
     );
   }
 }
