@@ -100,12 +100,17 @@ class ShoppingHomePage extends StatelessWidget {
                     title: 'Comprados',
                     items: controller.purchasedItems,
                     onToggle: (item) => _toggleItem(context, item),
-                    onDelete: (item) => _deleteItem(context, item),
+                    onDelete: (item) => _moveToPending(context, item),
                     onReorder: (oldIndex, newIndex) => controller.reorderItems(
                       controller.purchasedItems,
                       oldIndex,
                       newIndex,
                     ),
+                    onLongPress: (item) => _editPurchasedItem(context, item),
+                    deleteTitle: 'Mover a Por comprar',
+                    deleteActionLabel: 'Mover',
+                    deleteConfirmationBuilder: (item) =>
+                        '¿Quieres regresar "${item.product.name}" a Por comprar?',
                     showPrice: true,
                   ),
                   const SizedBox(height: 12),
@@ -170,5 +175,34 @@ class ShoppingHomePage extends StatelessWidget {
 
   Future<void> _deleteItem(BuildContext context, ShoppingItem item) async {
     await ShoppingScope.of(context).deleteItem(item.id);
+  }
+
+  Future<void> _moveToPending(BuildContext context, ShoppingItem item) async {
+    if (!item.isPurchased) {
+      await _deleteItem(context, item);
+      return;
+    }
+
+    await ShoppingScope.of(context).togglePurchased(item.id);
+  }
+
+  Future<void> _editPurchasedItem(
+    BuildContext context,
+    ShoppingItem item,
+  ) async {
+    final controller = ShoppingScope.of(context);
+    final details = await showShoppingItemDetailsDialog(
+      context,
+      item: item,
+      requirePrice: true,
+    );
+    if (details == null) return;
+
+    await controller.updateItemDetails(
+      item.id,
+      details.quantity,
+      item.unit,
+      details.actualPrice,
+    );
   }
 }
