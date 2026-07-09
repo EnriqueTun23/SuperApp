@@ -85,17 +85,34 @@ class ShoppingHomePage extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
+                  const SizedBox(height: 14),
+                  _PurchasedTotal(total: controller.suggestedTotal),
                   ListSection(
                     title: 'Por comprar',
                     items: controller.pendingItems,
                     onToggle: (item) => _toggleItem(context, item),
                     onDelete: (item) => _deleteItem(context, item),
+                    onReorder: (oldIndex, newIndex) => controller.reorderItems(
+                      controller.pendingItems,
+                      oldIndex,
+                      newIndex,
+                    ),
                   ),
                   ListSection(
                     title: 'Comprados',
                     items: controller.purchasedItems,
                     onToggle: (item) => _toggleItem(context, item),
-                    onDelete: (item) => _deleteItem(context, item),
+                    onDelete: (item) => _moveToPending(context, item),
+                    onReorder: (oldIndex, newIndex) => controller.reorderItems(
+                      controller.purchasedItems,
+                      oldIndex,
+                      newIndex,
+                    ),
+                    onLongPress: (item) => _editPurchasedItem(context, item),
+                    deleteTitle: 'Mover a Por comprar',
+                    deleteActionLabel: 'Mover',
+                    deleteConfirmationBuilder: (item) =>
+                        '¿Quieres regresar "${item.product.name}" a Por comprar?',
                     showPrice: true,
                   ),
                   const SizedBox(height: 12),
@@ -160,5 +177,75 @@ class ShoppingHomePage extends StatelessWidget {
 
   Future<void> _deleteItem(BuildContext context, ShoppingItem item) async {
     await ShoppingScope.of(context).deleteItem(item.id);
+  }
+
+  Future<void> _moveToPending(BuildContext context, ShoppingItem item) async {
+    if (!item.isPurchased) {
+      await _deleteItem(context, item);
+      return;
+    }
+
+    await ShoppingScope.of(context).togglePurchased(item.id);
+  }
+
+  Future<void> _editPurchasedItem(
+    BuildContext context,
+    ShoppingItem item,
+  ) async {
+    final controller = ShoppingScope.of(context);
+    final details = await showShoppingItemDetailsDialog(
+      context,
+      item: item,
+      requirePrice: true,
+    );
+    if (details == null) return;
+
+    await controller.updateItemDetails(
+      item.id,
+      details.quantity,
+      item.unit,
+      details.actualPrice,
+    );
+  }
+}
+
+class _PurchasedTotal extends StatelessWidget {
+  const _PurchasedTotal({required this.total});
+
+  final double total;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceHigh,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.04)),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.payments_outlined,
+            color: AppTheme.primary,
+            size: 22,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'Gastado hasta ahora',
+              style: textTheme.bodyMedium?.copyWith(color: AppTheme.mutedText),
+            ),
+          ),
+          Text(
+            '\$${total.toStringAsFixed(2)}',
+            style: textTheme.titleLarge?.copyWith(color: AppTheme.primary),
+          ),
+        ],
+      ),
+    );
   }
 }

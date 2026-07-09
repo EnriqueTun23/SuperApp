@@ -61,6 +61,13 @@ class DeleteShoppingItem {
   Future<void> call(String itemId) => _repository.deleteItem(itemId);
 }
 
+class ReorderShoppingItems {
+  const ReorderShoppingItems(this._repository);
+  final ShoppingRepository _repository;
+
+  Future<void> call(List<String> itemIds) => _repository.reorderItems(itemIds);
+}
+
 class UpdateShoppingItemDetails {
   const UpdateShoppingItemDetails(this._repository);
   final ShoppingRepository _repository;

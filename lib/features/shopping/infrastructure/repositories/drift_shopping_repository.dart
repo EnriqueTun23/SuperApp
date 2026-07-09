@@ -15,7 +15,7 @@ class DriftShoppingRepository implements ShoppingRepository {
     const Product(
       id: 'leche',
       name: 'Leche',
-      category: 'Lacteos',
+      category: 'Lácteos',
       icon: '🥛',
       defaultQuantity: 1,
       defaultUnit: 'pza',
@@ -24,7 +24,7 @@ class DriftShoppingRepository implements ShoppingRepository {
     const Product(
       id: 'huevos',
       name: 'Huevos',
-      category: 'Lacteos',
+      category: 'Lácteos',
       icon: '🥚',
       defaultQuantity: 1,
       defaultUnit: 'docena',
@@ -162,6 +162,24 @@ class DriftShoppingRepository implements ShoppingRepository {
         isNew: item.isNew,
       );
     }).toList();
+  }
+
+  @override
+  Future<void> reorderItems(List<String> itemIds) async {
+    await _ensureSeeded();
+    final start = DateTime.now().subtract(Duration(days: itemIds.length));
+
+    await _database.transaction(() async {
+      for (var index = 0; index < itemIds.length; index += 1) {
+        await (_database.update(
+          _database.shoppingItems,
+        )..where((row) => row.id.equals(itemIds[index]))).write(
+          ShoppingItemsCompanion(
+            createdAt: Value(start.add(Duration(milliseconds: index))),
+          ),
+        );
+      }
+    });
   }
 
   @override

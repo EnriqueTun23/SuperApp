@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../application/shopping_scope.dart';
@@ -22,16 +23,35 @@ class SettingsPage extends StatelessWidget {
             color: AppTheme.surfaceHigh,
             borderRadius: BorderRadius.circular(8),
           ),
-          child: const Column(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              const Text(
                 'Super Mercado',
                 style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
               ),
-              SizedBox(height: 8),
-              Text(
+              const SizedBox(height: 8),
+              const Text(
                 'Lista organizada por categorias, compra con checkboxes y resumen final.',
+              ),
+              const SizedBox(height: 12),
+              FutureBuilder<PackageInfo>(
+                future: PackageInfo.fromPlatform(),
+                builder: (context, snapshot) {
+                  final packageInfo = snapshot.data;
+                  final versionText = packageInfo == null
+                      ? 'Version'
+                      : 'Version ${packageInfo.version}+${packageInfo.buildNumber}';
+
+                  return Text(
+                    versionText,
+                    style: const TextStyle(
+                      color: AppTheme.mutedText,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  );
+                },
               ),
             ],
           ),

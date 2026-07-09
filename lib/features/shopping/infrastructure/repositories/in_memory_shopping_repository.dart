@@ -10,7 +10,7 @@ class InMemoryShoppingRepository implements ShoppingRepository {
     Product(
       id: 'leche',
       name: 'Leche',
-      category: 'Lacteos',
+      category: 'Lácteos',
       icon: '🥛',
       defaultQuantity: 1,
       defaultUnit: 'pza',
@@ -19,7 +19,7 @@ class InMemoryShoppingRepository implements ShoppingRepository {
     Product(
       id: 'huevos',
       name: 'Huevos',
-      category: 'Lacteos',
+      category: 'Lácteos',
       icon: '🥚',
       defaultQuantity: 1,
       defaultUnit: 'docena',
@@ -108,6 +108,14 @@ class InMemoryShoppingRepository implements ShoppingRepository {
   @override
   Future<void> deleteItem(String itemId) async {
     _items.removeWhere((item) => item.id == itemId);
+  }
+
+  @override
+  Future<void> reorderItems(List<String> itemIds) async {
+    final itemsById = {for (final item in _items) item.id: item};
+    _items
+      ..clear()
+      ..addAll(itemIds.map((id) => itemsById[id]).whereType<ShoppingItem>());
   }
 
   @override
