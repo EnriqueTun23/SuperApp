@@ -1,3 +1,5 @@
+import '../../domain/product_categories.dart';
+import '../atoms/product_image.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -25,7 +27,7 @@ class _AddProductPageState extends State<AddProductPage>
   final _noteController = TextEditingController();
   final _imagePicker = ImagePicker();
   String? _imageBase64;
-  String _category = _productCategories.first;
+  String _category = productCategories.first;
 
   @override
   void initState() {
@@ -70,13 +72,13 @@ class _AddProductPageState extends State<AddProductPage>
           _SearchProductTab(
             searchController: _searchController,
             onAdd: (product) async {
-              await controller.addProduct(
+              final added = await controller.addProduct(
                 product,
                 product.defaultQuantity,
                 product.defaultUnit,
                 '',
               );
-              if (!context.mounted) return;
+              if (!added || !context.mounted) return;
               _showAddedMessage(context);
             },
           ),
@@ -85,7 +87,7 @@ class _AddProductPageState extends State<AddProductPage>
             noteController: _noteController,
             category: _category,
             imageBase64: _imageBase64,
-            categories: _productCategories,
+            categories: productCategories,
             onCategoryChanged: (value) => setState(() => _category = value),
             onPickImage: _pickImage,
             onClearImage: () => setState(() => _imageBase64 = null),
@@ -94,7 +96,14 @@ class _AddProductPageState extends State<AddProductPage>
               const quantity = 1.0;
               final category = _category;
               final note = _noteController.text.trim();
-              if (name.isEmpty) return;
+              if (name.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Escribe el nombre del producto'),
+                  ),
+                );
+                return;
+              }
 
               const unit = 'pza';
               final product = controller.createManualProduct(
@@ -105,8 +114,13 @@ class _AddProductPageState extends State<AddProductPage>
                 note: note,
                 imageBase64: _imageBase64,
               );
-              await controller.addProduct(product, quantity, unit, note);
-              if (!context.mounted) return;
+              final added = await controller.addProduct(
+                product,
+                quantity,
+                unit,
+                note,
+              );
+              if (!added || !context.mounted) return;
               _showAddedMessage(context);
             },
           ),
@@ -116,15 +130,25 @@ class _AddProductPageState extends State<AddProductPage>
   }
 
   Future<void> _pickImage(ImageSource source) async {
-    final image = await _imagePicker.pickImage(
-      source: source,
-      imageQuality: 60,
-      maxWidth: 900,
-    );
-    if (image == null) return;
+    try {
+      final image = await _imagePicker.pickImage(
+        source: source,
+        imageQuality: 60,
+        maxWidth: 900,
+      );
+      if (image == null) return;
 
-    final bytes = await image.readAsBytes();
-    setState(() => _imageBase64 = base64Encode(bytes));
+      final bytes = await image.readAsBytes();
+      if (!mounted) return;
+      setState(() => _imageBase64 = base64Encode(bytes));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se pudo abrir la imagen. Revisa los permisos.'),
+        ),
+      );
+    }
   }
 
   void _showAddedMessage(BuildContext context) {
@@ -134,30 +158,6 @@ class _AddProductPageState extends State<AddProductPage>
     Navigator.of(context).pop();
   }
 }
-
-const _productCategories = [
-  '🥬 Frutas y Verduras',
-  '🥩 Carnes',
-  '🐟 Pescados',
-  '🥛 Lácteos',
-  '🍞 Panadería',
-  '🍚 Abarrotes',
-  '🥫 Enlatados',
-  '🧂 Condimentos',
-  '🍪 Botanas',
-  '🥤 Bebidas',
-  '❄️ Congelados',
-  '🧹 Limpieza',
-  '🧴 Higiene',
-  '🧻 Papel',
-  '💊 Farmacia',
-  '🍼 Bebés',
-  '🐶 Mascotas',
-  '🍳 Cocina',
-  '💡 Hogar',
-  '🎉 Temporada',
-  '📦 Otros',
-];
 
 class _SearchProductTab extends StatefulWidget {
   const _SearchProductTab({
@@ -180,43 +180,45 @@ class _SearchProductTabState extends State<_SearchProductTab> {
     final controller = ShoppingScope.of(context);
     final results = controller.searchCatalog(_query);
 
-    return ListView(
+    return ListView.builder(
       padding: const EdgeInsets.all(20),
-      children: [
-        AppSearchField(
-          hint: 'Buscar producto...',
-          controller: widget.searchController,
-          onChanged: (value) => setState(() => _query = value),
-          trailing: _query.isEmpty
-              ? const Icon(Icons.search)
-              : IconButton(
+      itemCount: results.length + 1,
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AppSearchField(
+                hint: 'Buscar producto...',
+                controller: widget.searchController,
+                onChanged: (value) => setState(() => _query = value),
+                trailing: IconButton(
+                  icon: const Icon(Icons.close),
                   onPressed: () {
                     widget.searchController.clear();
                     setState(() => _query = '');
                   },
-                  icon: const Icon(Icons.close),
                 ),
-        ),
-        const SizedBox(height: 20),
-        Text(
-          _query.isEmpty ? 'Populares' : 'Resultados',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: 10),
-        ...results.map(
-          (product) => Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: ProductSuggestionTile(
-              product: product,
-              onAdd: () => widget.onAdd(product),
-              onDelete: _query.isEmpty
-                  ? () => _confirmDeleteProduct(context, product)
-                  : null,
-            ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                _query.isEmpty ? 'Populares' : 'Resultados',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 10),
+            ],
+          );
+        }
+        final product = results[index - 1];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: ProductSuggestionTile(
+            product: product,
+            onAdd: () => widget.onAdd(product),
+            onDelete: () => _confirmDeleteProduct(context, product),
           ),
-        ),
-        const SizedBox(height: 12),
-      ],
+        );
+      },
     );
   }
 
@@ -230,7 +232,7 @@ class _SearchProductTabState extends State<_SearchProductTab> {
       builder: (context) => AlertDialog(
         title: const Text('Eliminar producto'),
         content: Text(
-          '¿Quieres eliminar "${product.name}" definitivamente de Populares?',
+          '¿Quieres eliminar "${product.name}" del catálogo y de la lista actual? El historial se conservará.',
         ),
         actions: [
           TextButton(
@@ -246,8 +248,8 @@ class _SearchProductTabState extends State<_SearchProductTab> {
     );
     if (shouldDelete != true) return;
 
-    await controller.deleteCatalogProduct(product.id);
-    if (!context.mounted) return;
+    final deleted = await controller.deleteCatalogProduct(product.id);
+    if (!deleted || !context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Producto eliminado de Populares')),
     );
@@ -289,20 +291,18 @@ class _ManualProductTab extends StatelessWidget {
           child: CircleAvatar(
             radius: 44,
             backgroundColor: AppTheme.surfaceHigh,
-            backgroundImage: image == null
-                ? null
-                : MemoryImage(base64Decode(image)),
-            child: image == null
-                ? Text(
-                    _iconForCategory(category),
-                    style: const TextStyle(fontSize: 34),
-                  )
-                : null,
+            child: ProductImage(
+              icon: categoryIcon(category),
+              imageBase64: image,
+              size: 68,
+            ),
           ),
         ),
         const SizedBox(height: 12),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
           children: [
             OutlinedButton.icon(
               onPressed: () => onPickImage(ImageSource.camera),
@@ -337,6 +337,7 @@ class _ManualProductTab extends StatelessWidget {
         DropdownButtonFormField<String>(
           key: ValueKey(category),
           initialValue: category,
+          isExpanded: true,
           items: categoryOptions
               .map((item) => DropdownMenuItem(value: item, child: Text(item)))
               .toList(),
@@ -359,32 +360,5 @@ class _ManualProductTab extends StatelessWidget {
         PrimaryButton(label: 'Agregar a la lista', onPressed: onSubmit),
       ],
     );
-  }
-
-  String _iconForCategory(String value) {
-    return switch (value) {
-      '🥬 Frutas y Verduras' => '🥬',
-      '🥩 Carnes' => '🥩',
-      '🐟 Pescados' => '🐟',
-      '🥛 Lácteos' => '🥛',
-      '🍞 Panadería' => '🍞',
-      '🍚 Abarrotes' => '🍚',
-      '🥫 Enlatados' => '🥫',
-      '🧂 Condimentos' => '🧂',
-      '🍪 Botanas' => '🍪',
-      '🥤 Bebidas' => '🥤',
-      '❄️ Congelados' => '❄️',
-      '🧹 Limpieza' => '🧹',
-      '🧴 Higiene' => '🧴',
-      '🧻 Papel' => '🧻',
-      '💊 Farmacia' => '💊',
-      '🍼 Bebés' => '🍼',
-      '🐶 Mascotas' => '🐶',
-      '🍳 Cocina' => '🍳',
-      '💡 Hogar' => '💡',
-      '🎉 Temporada' => '🎉',
-      '📦 Otros' => '📦',
-      _ => '➕',
-    };
   }
 }

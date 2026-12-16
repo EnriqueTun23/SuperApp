@@ -1,4 +1,7 @@
-import 'package:flutter/material.dart';
+import '../domain/shopping_id.dart';
+import 'package:flutter/foundation.dart';
+import '../domain/product_categories.dart';
+import '../domain/shopping_validation.dart';
 
 import '../domain/entities/product.dart';
 import '../domain/entities/purchase_summary.dart';
@@ -36,17 +39,79 @@ class ShoppingController extends ChangeNotifier {
   final SavePurchase _savePurchase;
   final ClearCurrentPurchase _clearCurrentPurchase;
 
-  List<Product> catalog = [];
-  List<ShoppingItem> items = [];
-  List<PurchaseSummary> history = [];
-  PurchaseSummary? lastSummary;
-  ShoppingTab selectedTab = ShoppingTab.list;
-  String selectedCategory = 'Todos';
-  String query = '';
-  bool isLoading = true;
+  List<Product> _catalog = [];
+  List<ShoppingItem> _items = [];
+  List<PurchaseSummary> _history = [];
+  PurchaseSummary? _lastSummary;
+  ShoppingTab _selectedTab = ShoppingTab.list;
+  String _selectedCategory = 'Todos';
+  String _query = '';
+  bool _isLoading = false;
+  bool _isBusy = false;
+  bool _disposed = false;
+  String? _error;
+
+  List<Product> get catalog => List.unmodifiable(_catalog);
+  List<ShoppingItem> get items => List.unmodifiable(_items);
+  List<PurchaseSummary> get history => List.unmodifiable(_history);
+  PurchaseSummary? get lastSummary => _lastSummary;
+  ShoppingTab get selectedTab => _selectedTab;
+  String get selectedCategory => _selectedCategory;
+  String get query => _query;
+  bool get isLoading => _isLoading;
+  bool get isBusy => _isBusy || _isLoading;
+  String? get error => _error;
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final catalog = await _getCatalogProducts();
+    final items = await _getShoppingList();
+    final history = await _getHistory();
+    if (_disposed) return;
+    _catalog = catalog;
+    _items = items;
+    _history = history;
+    if (!categories.contains(_selectedCategory)) _selectedCategory = 'Todos';
+  }
+
+  Future<bool> _run(Future<void> Function() operation) async {
+    if (_disposed || isBusy) return false;
+    _isBusy = true;
+    _error = null;
+    _notify();
+    try {
+      await operation();
+      // Keep writes serialized until the state refresh has completed.
+      try {
+        await _load();
+      } catch (_) {
+        _error =
+            'El cambio se guardó, pero no se pudo actualizar la vista. Reintenta la carga.';
+      }
+      return true;
+    } catch (_) {
+      _error = 'No se pudo guardar el cambio. Inténtalo de nuevo.';
+      return false;
+    } finally {
+      _isBusy = false;
+      _notify();
+    }
+  }
 
   List<String> get categories {
-    final values = catalog.map((product) => product.category).toSet().toList();
+    final values = catalog
+        .map((product) => canonicalCategory(product.category))
+        .toSet()
+        .toList();
     return ['Todos', ...values];
   }
 
@@ -83,27 +148,22 @@ class ShoppingController extends ChangeNotifier {
         .toList();
   }
 
-  Future<void> addProduct(
+  Future<bool> addProduct(
     Product product,
     double quantity,
     String unit,
     String note,
-  ) async {
-    await _addShoppingItem(product, quantity, unit, note);
-    await refresh();
-  }
+  ) => _run(() => _addShoppingItem(product, quantity, unit, note));
 
-  Future<void> deleteCatalogProduct(String productId) async {
-    await _deleteCatalogProduct(productId);
-    await refresh();
-  }
+  Future<bool> deleteCatalogProduct(String productId) =>
+      _run(() => _deleteCatalogProduct(productId));
 
-  Future<void> clearPurchase() async {
+  Future<bool> clearPurchase() => _run(() async {
     await _clearCurrentPurchase();
-    selectedCategory = 'Todos';
-    query = '';
-    await refresh();
-  }
+    _items = [];
+    _selectedCategory = 'Todos';
+    _query = '';
+  });
 
   Product createManualProduct({
     required String name,
@@ -113,11 +173,13 @@ class ShoppingController extends ChangeNotifier {
     String note = '',
     String? imageBase64,
   }) {
+    validateItem(quantity, unit, 0);
+    if (name.trim().isEmpty) throw ArgumentError('Nombre obligatorio');
     return Product(
-      id: 'manual-${DateTime.now().microsecondsSinceEpoch}',
+      id: newShoppingId('manual'),
       name: name,
-      category: category,
-      icon: _iconForCategory(category),
+      category: canonicalCategory(category),
+      icon: categoryIcon(category),
       defaultQuantity: quantity,
       defaultUnit: unit,
       estimatedPrice: 0,
@@ -126,52 +188,78 @@ class ShoppingController extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
-    isLoading = true;
-    notifyListeners();
-    catalog = await _getCatalogProducts();
-    items = await _getShoppingList();
-    history = await _loadHistory();
-    isLoading = false;
-    notifyListeners();
+    if (_disposed || isBusy) return;
+    _isLoading = true;
+    _error = null;
+    _notify();
+    try {
+      await _load();
+    } catch (_) {
+      _error = 'No se pudieron cargar los datos. Reintenta la carga.';
+    } finally {
+      _isLoading = false;
+      _notify();
+    }
   }
 
-  Future<void> saveSummary(double total, String storeName, String notes) async {
-    lastSummary = await _savePurchase(total, storeName, notes);
-    history = await _loadHistory();
-    notifyListeners();
-  }
+  Future<bool> saveSummary(double total, String storeName, String notes) =>
+      _run(() async {
+        _lastSummary = await _savePurchase(total, storeName, notes);
+        _history = [_lastSummary!, ..._history];
+        _items = [];
+        _selectedCategory = 'Todos';
+        _query = '';
+      });
 
   void selectCategory(String category) {
-    selectedCategory = category;
-    notifyListeners();
+    _selectedCategory = category == 'Todos'
+        ? category
+        : canonicalCategory(category);
+    _notify();
   }
 
   void selectTab(ShoppingTab tab) {
-    selectedTab = tab;
-    notifyListeners();
+    _selectedTab = tab;
+    _notify();
   }
 
   void setQuery(String value) {
-    query = value;
-    notifyListeners();
+    _query = value;
+    _notify();
   }
 
-  Future<void> togglePurchased(String itemId) async {
-    await _togglePurchasedItem(itemId);
-    await refresh();
-  }
+  Future<bool> togglePurchased(String itemId) =>
+      _run(() => _togglePurchasedItem(itemId));
+  Future<bool> deleteItem(String itemId) =>
+      _run(() => _deleteShoppingItem(itemId));
 
-  Future<void> deleteItem(String itemId) async {
-    await _deleteShoppingItem(itemId);
-    await refresh();
-  }
+  Future<bool> purchaseItem(
+    String itemId,
+    double quantity,
+    String unit,
+    double price,
+  ) => _run(
+    () => _updateShoppingItemDetails(
+      itemId,
+      quantity,
+      unit,
+      price,
+      isPurchased: true,
+    ),
+  );
 
   Future<void> reorderItems(
     List<ShoppingItem> sectionItems,
     int oldIndex,
     int newIndex,
   ) async {
-    if (oldIndex == newIndex) return;
+    if (isBusy || oldIndex == newIndex) return;
+    if (oldIndex < 0 ||
+        oldIndex >= sectionItems.length ||
+        newIndex < 0 ||
+        newIndex >= sectionItems.length) {
+      return;
+    }
 
     final reorderedSection = [...sectionItems];
     final movedItem = reorderedSection.removeAt(oldIndex);
@@ -186,8 +274,7 @@ class ShoppingController extends ChangeNotifier {
       return reorderedIds[reorderedIndex++];
     }).toList();
 
-    await _reorderShoppingItems(orderedItemIds);
-    await refresh();
+    await _run(() => _reorderShoppingItems(orderedItemIds));
   }
 
   Future<void> updateItemDetails(
@@ -196,8 +283,9 @@ class ShoppingController extends ChangeNotifier {
     String unit,
     double actualPrice,
   ) async {
-    await _updateShoppingItemDetails(itemId, quantity, unit, actualPrice);
-    await refresh();
+    await _run(
+      () => _updateShoppingItemDetails(itemId, quantity, unit, actualPrice),
+    );
   }
 
   List<ShoppingItem> _filterItems(Iterable<ShoppingItem> source) {
@@ -205,42 +293,11 @@ class ShoppingController extends ChangeNotifier {
     return source.where((item) {
       final matchesCategory =
           selectedCategory == 'Todos' ||
-          item.product.category == selectedCategory;
+          canonicalCategory(item.product.category) == selectedCategory;
       final matchesQuery =
           normalized.isEmpty ||
           item.product.name.toLowerCase().contains(normalized);
       return matchesCategory && matchesQuery;
     }).toList();
-  }
-
-  String _iconForCategory(String category) {
-    return switch (category) {
-      '🥬 Frutas y Verduras' || 'Frutas y verduras' => '🥬',
-      '🥩 Carnes' => '🥩',
-      '🐟 Pescados' => '🐟',
-      '🥛 Lácteos' || 'Lácteos' => '🥛',
-      '🍞 Panadería' => '🍞',
-      '🍚 Abarrotes' || 'Despensa' => '🍚',
-      '🥫 Enlatados' => '🥫',
-      '🧂 Condimentos' => '🧂',
-      '🍪 Botanas' => '🍪',
-      '🥤 Bebidas' => '🥤',
-      '❄️ Congelados' => '❄️',
-      '🧹 Limpieza' || 'Limpieza' => '🧹',
-      '🧴 Higiene' => '🧴',
-      '🧻 Papel' => '🧻',
-      '💊 Farmacia' => '💊',
-      '🍼 Bebés' => '🍼',
-      '🐶 Mascotas' => '🐶',
-      '🍳 Cocina' => '🍳',
-      '💡 Hogar' => '💡',
-      '🎉 Temporada' => '🎉',
-      '📦 Otros' => '📦',
-      _ => '➕',
-    };
-  }
-
-  Future<List<PurchaseSummary>> _loadHistory() async {
-    return _getHistory();
   }
 }

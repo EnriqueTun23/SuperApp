@@ -17,28 +17,26 @@ class HistoryPage extends StatelessWidget {
       builder: (context, _) {
         final summaries = controller.history;
 
-        return ListView(
+        return ListView.builder(
           padding: const EdgeInsets.all(20),
-          children: [
-            Text(
-              'Historial',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-            const SizedBox(height: 18),
-            if (summaries.isEmpty)
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: AppTheme.surfaceHigh,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Text('Tus compras guardadas apareceran aqui.'),
-              )
-            else
-              ...summaries.map(
-                (summary) => _HistorySummaryCard(summary: summary),
-              ),
-          ],
+          itemCount: summaries.length + 1,
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Historial',
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: 18),
+                  if (summaries.isEmpty)
+                    const Text('Tus compras guardadas aparecerán aquí.'),
+                ],
+              );
+            }
+            return _HistorySummaryCard(summary: summaries[index - 1]);
+          },
         );
       },
     );

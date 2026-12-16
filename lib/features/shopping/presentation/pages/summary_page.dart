@@ -1,3 +1,4 @@
+import '../../domain/shopping_validation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -28,13 +29,14 @@ class SummaryPage extends StatefulWidget {
 class _SummaryPageState extends State<SummaryPage> {
   final _totalController = TextEditingController();
   final _notesController = TextEditingController();
+  String? _totalError;
   bool _totalWasInitialized = false;
   String _storeName = _storeOptions.first;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_totalWasInitialized) return;
+    if (_totalWasInitialized || ShoppingScope.of(context).isLoading) return;
 
     _totalController.text = ShoppingScope.of(
       context,
@@ -80,13 +82,16 @@ class _SummaryPageState extends State<SummaryPage> {
                 Expanded(
                   child: TextField(
                     controller: _totalController,
-                    keyboardType: TextInputType.number,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     style: const TextStyle(
                       color: AppTheme.primary,
                       fontSize: 30,
                       fontWeight: FontWeight.w900,
                     ),
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
+                      errorText: _totalError,
                       labelText: 'Total gastado',
                       prefixText: '\$',
                       border: InputBorder.none,
@@ -100,6 +105,7 @@ class _SummaryPageState extends State<SummaryPage> {
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
             initialValue: _storeName,
+            isExpanded: true,
             items: _storeOptions
                 .map(
                   (store) => DropdownMenuItem(value: store, child: Text(store)),
@@ -137,20 +143,27 @@ class _SummaryPageState extends State<SummaryPage> {
           const SizedBox(height: 20),
           PrimaryButton(
             label: 'Guardar compra',
-            onPressed: () async {
-              final total = double.tryParse(_totalController.text) ?? 0;
-              await controller.saveSummary(
-                total,
-                _storeName,
-                _notesController.text.trim(),
-              );
-              await controller.clearPurchase();
-              if (!context.mounted) return;
-              Navigator.of(context).popUntil((route) => route.isFirst);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Compra guardada en historial')),
-              );
-            },
+            onPressed: controller.isBusy || controller.items.isEmpty
+                ? null
+                : () async {
+                    final total = parseShoppingNumber(_totalController.text);
+                    if (total == null) {
+                      setState(() => _totalError = 'Ingresa un total válido');
+                      return;
+                    }
+                    final saved = await controller.saveSummary(
+                      total,
+                      _storeName,
+                      _notesController.text.trim(),
+                    );
+                    if (!saved || !context.mounted) return;
+                    Navigator.of(context).popUntil((route) => route.isFirst);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Compra guardada en historial'),
+                      ),
+                    );
+                  },
           ),
         ],
       ),

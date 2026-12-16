@@ -22,7 +22,7 @@ class ListSection extends StatelessWidget {
   final String title;
   final List<ShoppingItem> items;
   final ValueChanged<ShoppingItem> onToggle;
-  final ValueChanged<ShoppingItem> onDelete;
+  final Future<void> Function(ShoppingItem) onDelete;
   final void Function(int oldIndex, int newIndex) onReorder;
   final ValueChanged<ShoppingItem>? onLongPress;
   final String deleteTitle;
@@ -32,32 +32,33 @@ class ListSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Row(
-            children: [
-              Text(
-                '$title (${items.length})',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const Spacer(),
-              const Icon(Icons.keyboard_arrow_down),
-            ],
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '$title (${items.length})',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+                const Icon(Icons.keyboard_arrow_down),
+              ],
+            ),
           ),
         ),
         if (items.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 18),
-            child: Text('No hay articulos en esta seccion.'),
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: 18),
+              child: Text('No hay articulos en esta seccion.'),
+            ),
           )
         else
-          ReorderableListView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            buildDefaultDragHandles: false,
+          SliverReorderableList(
             itemCount: items.length,
             onReorderItem: onReorder,
             proxyDecorator: (child, _, animation) {
@@ -95,8 +96,12 @@ class ListSection extends StatelessWidget {
                       color: Colors.white,
                     ),
                   ),
-                  confirmDismiss: (_) => _confirmDelete(context, item),
-                  onDismissed: (_) => onDelete(item),
+                  confirmDismiss: (_) async {
+                    if (await _confirmDelete(context, item)) {
+                      await onDelete(item);
+                    }
+                    return false;
+                  },
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onLongPress: onLongPress == null

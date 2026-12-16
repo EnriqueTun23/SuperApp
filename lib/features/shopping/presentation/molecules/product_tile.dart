@@ -1,4 +1,4 @@
-import 'dart:convert';
+import '../atoms/product_image.dart';
 
 import 'package:flutter/material.dart';
 
@@ -25,92 +25,82 @@ class ProductTile extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final totalPrice = item.quantity * item.actualPrice;
 
-    return Container(
-      height: 72,
-      decoration: BoxDecoration(
-        color: AppTheme.surfaceHigh,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: item.isNew
-              ? AppTheme.primary
-              : Colors.white.withValues(alpha: 0.04),
-        ),
-      ),
-      child: Row(
-        children: [
-          const SizedBox(width: 10),
-          SizedBox(
-            width: 32,
-            child: Checkbox(
-              value: item.isPurchased,
-              onChanged: (_) => onToggle(),
-              activeColor: AppTheme.primary,
-              side: const BorderSide(color: AppTheme.mutedText),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact =
+            constraints.maxWidth < 400 ||
+            MediaQuery.textScalerOf(context).scale(14) > 21;
+        return Container(
+          constraints: const BoxConstraints(minHeight: 72),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          decoration: BoxDecoration(
+            color: AppTheme.surfaceHigh,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: item.isNew
+                  ? AppTheme.primary
+                  : Colors.white.withValues(alpha: .04),
             ),
           ),
-          SizedBox(
-            width: 42,
-            child: _ProductAvatar(
-              icon: product.icon,
-              imageBase64: product.imageBase64,
-            ),
-          ),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+          child: Row(
+            children: [
+              Checkbox(
+                value: item.isPurchased,
+                onChanged: (_) => onToggle(),
+                activeColor: AppTheme.primary,
+                side: const BorderSide(color: AppTheme.mutedText),
+              ),
+              SizedBox(
+                width: 38,
+                child: ProductImage(
+                  icon: product.icon,
+                  imageBase64: product.imageBase64,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Flexible(
-                      child: Text(
-                        product.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.titleMedium?.copyWith(
-                          decoration: item.isPurchased
-                              ? TextDecoration.lineThrough
-                              : null,
-                        ),
+                    Text(
+                      product.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.titleMedium?.copyWith(
+                        decoration: item.isPurchased
+                            ? TextDecoration.lineThrough
+                            : null,
                       ),
                     ),
-                    if (item.isNew) ...[
-                      const SizedBox(width: 8),
-                      const _NewBadge(),
-                    ],
+                    Text(
+                      _subtitle(product.category),
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppTheme.mutedText,
+                      ),
+                    ),
+                    if (item.isNew) const _NewBadge(),
+                    if (showPrice && compact)
+                      Text('\$${totalPrice.toStringAsFixed(2)}'),
                   ],
                 ),
-                Text(
-                  _subtitle(product.category),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodySmall?.copyWith(
-                    color: AppTheme.mutedText,
-                  ),
+              ),
+              if (showPrice && !compact)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Text('\$${totalPrice.toStringAsFixed(2)}'),
                 ),
-              ],
-            ),
+              if (trailing != null) SizedBox(width: 40, child: trailing),
+            ],
           ),
-          if (showPrice)
-            Padding(
-              padding: EdgeInsets.only(right: trailing == null ? 14 : 8),
-              child: Text('\$${totalPrice.toStringAsFixed(2)}'),
-            ),
-          if (!showPrice || trailing != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child:
-                  trailing ??
-                  const Icon(Icons.drag_handle, color: AppTheme.mutedText),
-            ),
-        ],
-      ),
+        );
+      },
     );
   }
 
   String _formatQuantity(double value) {
     if (value == value.roundToDouble()) return value.toInt().toString();
-    return value.toStringAsFixed(1);
+    return value.toString();
   }
 
   String _subtitle(String category) {
@@ -119,31 +109,6 @@ class ProductTile extends StatelessWidget {
         ? ' · \$${item.actualPrice.toStringAsFixed(2)}'
         : '';
     return '$quantity · $category$price';
-  }
-}
-
-class _ProductAvatar extends StatelessWidget {
-  const _ProductAvatar({required this.icon, required this.imageBase64});
-
-  final String icon;
-  final String? imageBase64;
-
-  @override
-  Widget build(BuildContext context) {
-    final image = imageBase64;
-    if (image == null) {
-      return Text(icon, style: const TextStyle(fontSize: 26));
-    }
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: Image.memory(
-        base64Decode(image),
-        width: 34,
-        height: 34,
-        fit: BoxFit.cover,
-      ),
-    );
   }
 }
 

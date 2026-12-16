@@ -18,9 +18,11 @@ class PrimaryButton extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
     );
 
-    return SizedBox(
-      width: double.infinity,
-      height: 56,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(
+        minWidth: double.infinity,
+        minHeight: 56,
+      ),
       child: icon == null
           ? FilledButton(onPressed: onPressed, style: style, child: Text(label))
           : FilledButton.icon(

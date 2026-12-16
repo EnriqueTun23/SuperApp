@@ -15,13 +15,19 @@ abstract interface class ShoppingRepository {
   Future<void> deleteCatalogProduct(String productId);
   Future<void> deleteItem(String itemId);
   Future<void> reorderItems(List<String> itemIds);
+
+  /// Updates details and, when supplied, purchase state in a single operation.
   Future<void> updateItemDetails(
     String itemId,
     double quantity,
     String unit,
-    double actualPrice,
-  );
+    double actualPrice, {
+    bool? isPurchased,
+  });
   Future<void> togglePurchased(String itemId);
+
+  /// Saves a historical snapshot and clears the current list atomically.
+  /// An empty list or a failed write leaves both history and the list unchanged.
   Future<PurchaseSummary> savePurchase(
     double total,
     String storeName,

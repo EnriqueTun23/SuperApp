@@ -58,9 +58,32 @@ class SettingsPage extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         PrimaryButton(
-          label: 'Restablecer lista de ejemplo',
+          label: 'Vaciar lista',
           icon: Icons.restart_alt,
-          onPressed: controller.clearPurchase,
+          onPressed: controller.items.isEmpty || controller.isBusy
+              ? null
+              : () async {
+                  final confirmed = await showDialog<bool>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: const Text('Vaciar lista'),
+                      content: const Text(
+                        'Se quitarán los artículos de la lista actual. El historial se conservará.',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context, false),
+                          child: const Text('Cancelar'),
+                        ),
+                        FilledButton(
+                          onPressed: () => Navigator.pop(context, true),
+                          child: const Text('Vaciar'),
+                        ),
+                      ],
+                    ),
+                  );
+                  if (confirmed == true) await controller.clearPurchase();
+                },
         ),
       ],
     );

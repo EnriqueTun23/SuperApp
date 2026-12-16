@@ -1,3 +1,4 @@
+import '../../domain/shopping_id.dart';
 import 'package:drift/drift.dart';
 
 import '../../domain/entities/product.dart';
@@ -5,45 +6,13 @@ import '../../domain/entities/purchase_summary.dart';
 import '../../domain/entities/shopping_item.dart';
 import '../../domain/ports/shopping_repository.dart';
 import '../database/app_database.dart';
+import '../product_snapshot.dart';
+import '../../domain/shopping_validation.dart';
 
 class DriftShoppingRepository implements ShoppingRepository {
   DriftShoppingRepository(this._database);
 
   final AppDatabase _database;
-
-  static final List<Product> _seedProducts = [
-    const Product(
-      id: 'leche',
-      name: 'Leche',
-      category: 'Lácteos',
-      icon: '🥛',
-      defaultQuantity: 1,
-      defaultUnit: 'pza',
-      estimatedPrice: 26,
-    ),
-    const Product(
-      id: 'huevos',
-      name: 'Huevos',
-      category: 'Lácteos',
-      icon: '🥚',
-      defaultQuantity: 1,
-      defaultUnit: 'docena',
-      estimatedPrice: 38,
-    ),
-    const Product(
-      id: 'pan',
-      name: 'Pan de caja',
-      category: 'Despensa',
-      icon: '🍞',
-      defaultQuantity: 1,
-      defaultUnit: 'pza',
-      estimatedPrice: 28.50,
-    ),
-  ];
-  static final List<String> _seedShoppingItemIds = _seedProducts
-      .take(8)
-      .map((product) => 'item-${product.id}')
-      .toList();
 
   @override
   Future<void> addItem(
@@ -52,8 +21,14 @@ class DriftShoppingRepository implements ShoppingRepository {
     String unit,
     String note,
   ) async {
-    await _ensureSeeded();
+    validateItem(quantity, unit, 0);
+    if (product.name.trim().isEmpty) throw ArgumentError('Nombre obligatorio');
     await _database.transaction(() async {
+      final current =
+          await (_database.select(_database.shoppingItems)
+                ..orderBy([(row) => OrderingTerm.desc(row.position)])
+                ..limit(1))
+              .getSingleOrNull();
       await _database
           .into(_database.products)
           .insertOnConflictUpdate(_productCompanion(product));
@@ -61,8 +36,9 @@ class DriftShoppingRepository implements ShoppingRepository {
           .into(_database.shoppingItems)
           .insert(
             ShoppingItemsCompanion.insert(
-              id: 'item-${DateTime.now().microsecondsSinceEpoch}',
+              id: newShoppingId('item'),
               productId: product.id,
+              position: Value((current?.position ?? -1) + 1),
               quantity: quantity,
               unit: unit,
               note: Value(note),
@@ -75,19 +51,14 @@ class DriftShoppingRepository implements ShoppingRepository {
 
   @override
   Future<void> clearCurrentPurchase() async {
-    await _ensureSeeded();
     await _database.delete(_database.shoppingItems).go();
   }
 
   @override
   Future<void> deleteCatalogProduct(String productId) async {
-    await _ensureSeeded();
     await _database.transaction(() async {
       await (_database.delete(
         _database.shoppingItems,
-      )..where((row) => row.productId.equals(productId))).go();
-      await (_database.delete(
-        _database.purchaseSummaryItems,
       )..where((row) => row.productId.equals(productId))).go();
       await (_database.delete(
         _database.products,
@@ -97,7 +68,6 @@ class DriftShoppingRepository implements ShoppingRepository {
 
   @override
   Future<void> deleteItem(String itemId) async {
-    await _ensureSeeded();
     await (_database.delete(
       _database.shoppingItems,
     )..where((row) => row.id.equals(itemId))).go();
@@ -105,7 +75,6 @@ class DriftShoppingRepository implements ShoppingRepository {
 
   @override
   Future<List<Product>> getCatalogProducts() async {
-    await _ensureSeeded();
     final rows = await (_database.select(
       _database.products,
     )..orderBy([(row) => OrderingTerm.asc(row.name)])).get();
@@ -114,7 +83,6 @@ class DriftShoppingRepository implements ShoppingRepository {
 
   @override
   Future<List<PurchaseSummary>> getHistory() async {
-    await _ensureSeeded();
     final summaries = await (_database.select(
       _database.purchaseSummaries,
     )..orderBy([(row) => OrderingTerm.desc(row.createdAt)])).get();
@@ -139,13 +107,16 @@ class DriftShoppingRepository implements ShoppingRepository {
 
   @override
   Future<List<ShoppingItem>> getShoppingList() async {
-    await _ensureSeeded();
-    final query = _database.select(_database.shoppingItems).join([
-      innerJoin(
-        _database.products,
-        _database.products.id.equalsExp(_database.shoppingItems.productId),
-      ),
-    ])..orderBy([OrderingTerm.asc(_database.shoppingItems.createdAt)]);
+    final query =
+        _database.select(_database.shoppingItems).join([
+          innerJoin(
+            _database.products,
+            _database.products.id.equalsExp(_database.shoppingItems.productId),
+          ),
+        ])..orderBy([
+          OrderingTerm.asc(_database.shoppingItems.position),
+          OrderingTerm.asc(_database.shoppingItems.id),
+        ]);
 
     final rows = await query.get();
     return rows.map((row) {
@@ -166,18 +137,17 @@ class DriftShoppingRepository implements ShoppingRepository {
 
   @override
   Future<void> reorderItems(List<String> itemIds) async {
-    await _ensureSeeded();
-    final start = DateTime.now().subtract(Duration(days: itemIds.length));
-
     await _database.transaction(() async {
+      final current = await getShoppingList();
+      if (itemIds.toSet().length != current.length ||
+          itemIds.length != current.length ||
+          !itemIds.toSet().containsAll(current.map((item) => item.id))) {
+        throw ArgumentError('Orden incompleto');
+      }
       for (var index = 0; index < itemIds.length; index += 1) {
-        await (_database.update(
-          _database.shoppingItems,
-        )..where((row) => row.id.equals(itemIds[index]))).write(
-          ShoppingItemsCompanion(
-            createdAt: Value(start.add(Duration(milliseconds: index))),
-          ),
-        );
+        await (_database.update(_database.shoppingItems)
+              ..where((row) => row.id.equals(itemIds[index])))
+            .write(ShoppingItemsCompanion(position: Value(index)));
       }
     });
   }
@@ -188,19 +158,20 @@ class DriftShoppingRepository implements ShoppingRepository {
     String storeName,
     String notes,
   ) async {
-    await _ensureSeeded();
-    final items = await getShoppingList();
-    final summary = PurchaseSummary(
-      id: 'purchase-${DateTime.now().millisecondsSinceEpoch}',
-      createdAt: DateTime.now(),
-      total: total,
-      foundItems: items.where((item) => item.isPurchased).toList(),
-      missingItems: items.where((item) => !item.isPurchased).toList(),
-      storeName: storeName,
-      notes: notes,
-    );
+    validateTotal(total);
+    return _database.transaction(() async {
+      final items = await getShoppingList();
+      if (items.isEmpty) throw StateError('La lista está vacía');
+      final summary = PurchaseSummary(
+        id: newShoppingId('purchase'),
+        createdAt: DateTime.now(),
+        total: total,
+        foundItems: items.where((item) => item.isPurchased).toList(),
+        missingItems: items.where((item) => !item.isPurchased).toList(),
+        storeName: storeName,
+        notes: notes,
+      );
 
-    await _database.transaction(() async {
       await _database
           .into(_database.purchaseSummaries)
           .insert(
@@ -221,6 +192,7 @@ class DriftShoppingRepository implements ShoppingRepository {
                 id: 'history-${DateTime.now().microsecondsSinceEpoch}-${item.id}',
                 summaryId: summary.id,
                 productId: item.product.id,
+                productSnapshot: encodeProduct(item.product),
                 quantity: item.quantity,
                 unit: item.unit,
                 actualPrice: Value(item.actualPrice),
@@ -229,27 +201,25 @@ class DriftShoppingRepository implements ShoppingRepository {
               ),
             );
       }
+      await _database.delete(_database.shoppingItems).go();
+      return summary;
     });
-
-    return summary;
   }
 
   @override
   Future<void> togglePurchased(String itemId) async {
-    await _ensureSeeded();
-    final item = await (_database.select(
-      _database.shoppingItems,
-    )..where((row) => row.id.equals(itemId))).getSingleOrNull();
-    if (item == null) return;
-
-    await (_database.update(
-      _database.shoppingItems,
-    )..where((row) => row.id.equals(itemId))).write(
-      ShoppingItemsCompanion(
-        isPurchased: Value(!item.isPurchased),
-        isNew: const Value(false),
-      ),
-    );
+    await _database.transaction(() async {
+      final item = await (_database.select(
+        _database.shoppingItems,
+      )..where((row) => row.id.equals(itemId))).getSingle();
+      await updateItemDetails(
+        item.id,
+        item.quantity,
+        item.unit,
+        item.actualPrice,
+        isPurchased: !item.isPurchased,
+      );
+    });
   }
 
   @override
@@ -257,72 +227,54 @@ class DriftShoppingRepository implements ShoppingRepository {
     String itemId,
     double quantity,
     String unit,
-    double actualPrice,
-  ) async {
-    await _ensureSeeded();
-    await (_database.update(
-      _database.shoppingItems,
-    )..where((row) => row.id.equals(itemId))).write(
-      ShoppingItemsCompanion(
-        quantity: Value(quantity),
-        unit: Value(unit),
-        actualPrice: Value(actualPrice),
-        isNew: const Value(false),
-      ),
-    );
-  }
-
-  Future<void> _ensureSeeded() async {
-    final existingProduct = await (_database.select(
-      _database.products,
-    )..limit(1)).getSingleOrNull();
-    if (existingProduct != null) {
-      await _removeSeededShoppingItems();
-      return;
-    }
-
+    double actualPrice, {
+    bool? isPurchased,
+  }) async {
     await _database.transaction(() async {
-      for (final product in _seedProducts) {
-        await _database
-            .into(_database.products)
-            .insert(
-              _productCompanion(product),
-              mode: InsertMode.insertOrIgnore,
-            );
-      }
+      final current = await (_database.select(
+        _database.shoppingItems,
+      )..where((row) => row.id.equals(itemId))).getSingle();
+      validateItem(
+        quantity,
+        unit,
+        actualPrice,
+        purchased: isPurchased ?? current.isPurchased,
+      );
+      await (_database.update(
+        _database.shoppingItems,
+      )..where((row) => row.id.equals(itemId))).write(
+        ShoppingItemsCompanion(
+          quantity: Value(quantity),
+          unit: Value(unit),
+          actualPrice: Value(actualPrice),
+          isPurchased: isPurchased == null
+              ? const Value.absent()
+              : Value(isPurchased),
+          isNew: const Value(false),
+        ),
+      );
     });
   }
 
-  Future<void> _removeSeededShoppingItems() async {
-    await (_database.delete(
-      _database.shoppingItems,
-    )..where((row) => row.id.isIn(_seedShoppingItemIds))).go();
-  }
-
   Future<List<ShoppingItem>> _getSummaryItems(String summaryId) async {
-    final query = _database.select(_database.purchaseSummaryItems).join([
-      innerJoin(
-        _database.products,
-        _database.products.id.equalsExp(
-          _database.purchaseSummaryItems.productId,
-        ),
-      ),
-    ])..where(_database.purchaseSummaryItems.summaryId.equals(summaryId));
-
-    final rows = await query.get();
-    return rows.map((row) {
-      final item = row.readTable(_database.purchaseSummaryItems);
-      final product = row.readTable(_database.products);
-      return ShoppingItem(
-        id: item.id,
-        product: _productFromRow(product),
-        quantity: item.quantity,
-        unit: item.unit,
-        actualPrice: item.actualPrice,
-        note: item.note,
-        isPurchased: item.wasPurchased,
-      );
-    }).toList();
+    final rows =
+        await (_database.select(_database.purchaseSummaryItems)
+              ..where((row) => row.summaryId.equals(summaryId))
+              ..orderBy([(row) => OrderingTerm.asc(row.id)]))
+            .get();
+    return rows
+        .map(
+          (item) => ShoppingItem(
+            id: item.id,
+            product: decodeProduct(item.productSnapshot),
+            quantity: item.quantity,
+            unit: item.unit,
+            actualPrice: item.actualPrice,
+            note: item.note,
+            isPurchased: item.wasPurchased,
+          ),
+        )
+        .toList();
   }
 
   ProductsCompanion _productCompanion(Product product) {

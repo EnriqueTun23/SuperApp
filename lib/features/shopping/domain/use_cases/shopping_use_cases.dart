@@ -1,3 +1,4 @@
+import '../shopping_validation.dart';
 import '../entities/product.dart';
 import '../entities/purchase_summary.dart';
 import '../entities/shopping_item.dart';
@@ -34,6 +35,8 @@ class AddShoppingItem {
     String unit,
     String note,
   ) {
+    validateItem(quantity, unit, 0);
+    if (product.name.trim().isEmpty) throw ArgumentError('Nombre obligatorio');
     return _repository.addItem(product, quantity, unit, note);
   }
 }
@@ -76,9 +79,17 @@ class UpdateShoppingItemDetails {
     String itemId,
     double quantity,
     String unit,
-    double actualPrice,
-  ) {
-    return _repository.updateItemDetails(itemId, quantity, unit, actualPrice);
+    double actualPrice, {
+    bool? isPurchased,
+  }) {
+    validateItem(quantity, unit, actualPrice, purchased: isPurchased == true);
+    return _repository.updateItemDetails(
+      itemId,
+      quantity,
+      unit,
+      actualPrice,
+      isPurchased: isPurchased,
+    );
   }
 }
 
@@ -87,6 +98,7 @@ class SavePurchase {
   final ShoppingRepository _repository;
 
   Future<PurchaseSummary> call(double total, String storeName, String notes) {
+    validateTotal(total);
     return _repository.savePurchase(total, storeName, notes);
   }
 }

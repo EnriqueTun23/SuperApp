@@ -1,3 +1,6 @@
+import '../../domain/shopping_id.dart';
+import '../seed_products.dart';
+import '../../domain/shopping_validation.dart';
 import '../../domain/entities/product.dart';
 import '../../domain/entities/purchase_summary.dart';
 import '../../domain/entities/shopping_item.dart';
@@ -6,35 +9,7 @@ import '../../domain/ports/shopping_repository.dart';
 class InMemoryShoppingRepository implements ShoppingRepository {
   InMemoryShoppingRepository();
 
-  final List<Product> _catalog = [
-    Product(
-      id: 'leche',
-      name: 'Leche',
-      category: 'Lácteos',
-      icon: '🥛',
-      defaultQuantity: 1,
-      defaultUnit: 'pza',
-      estimatedPrice: 26,
-    ),
-    Product(
-      id: 'huevos',
-      name: 'Huevos',
-      category: 'Lácteos',
-      icon: '🥚',
-      defaultQuantity: 1,
-      defaultUnit: 'docena',
-      estimatedPrice: 38,
-    ),
-    Product(
-      id: 'pan',
-      name: 'Pan de caja',
-      category: 'Despensa',
-      icon: '🍞',
-      defaultQuantity: 1,
-      defaultUnit: 'pza',
-      estimatedPrice: 28.50,
-    ),
-  ];
+  final List<Product> _catalog = [...seedProducts];
 
   final List<ShoppingItem> _items = [];
   final List<PurchaseSummary> _history = [];
@@ -58,16 +33,23 @@ class InMemoryShoppingRepository implements ShoppingRepository {
     String unit,
     String note,
   ) async {
+    validateItem(quantity, unit, 0);
+    if (product.name.trim().isEmpty) throw ArgumentError('Nombre obligatorio');
     final catalogIndex = _catalog.indexWhere((item) => item.id == product.id);
     if (catalogIndex == -1) {
       _catalog.add(product);
     } else {
       _catalog[catalogIndex] = product;
+      for (var index = 0; index < _items.length; index++) {
+        if (_items[index].product.id == product.id) {
+          _items[index] = _items[index].copyWith(product: product);
+        }
+      }
     }
 
     _items.add(
       ShoppingItem(
-        id: 'item-${DateTime.now().microsecondsSinceEpoch}',
+        id: newShoppingId('item'),
         product: product,
         quantity: quantity,
         unit: unit,
@@ -86,23 +68,6 @@ class InMemoryShoppingRepository implements ShoppingRepository {
   Future<void> deleteCatalogProduct(String productId) async {
     _catalog.removeWhere((product) => product.id == productId);
     _items.removeWhere((item) => item.product.id == productId);
-
-    for (var index = 0; index < _history.length; index += 1) {
-      final summary = _history[index];
-      _history[index] = PurchaseSummary(
-        id: summary.id,
-        createdAt: summary.createdAt,
-        total: summary.total,
-        foundItems: summary.foundItems
-            .where((item) => item.product.id != productId)
-            .toList(),
-        missingItems: summary.missingItems
-            .where((item) => item.product.id != productId)
-            .toList(),
-        storeName: summary.storeName,
-        notes: summary.notes,
-      );
-    }
   }
 
   @override
@@ -112,6 +77,11 @@ class InMemoryShoppingRepository implements ShoppingRepository {
 
   @override
   Future<void> reorderItems(List<String> itemIds) async {
+    if (itemIds.length != _items.length ||
+        itemIds.toSet().length != _items.length ||
+        !itemIds.toSet().containsAll(_items.map((item) => item.id))) {
+      throw ArgumentError('Orden incompleto');
+    }
     final itemsById = {for (final item in _items) item.id: item};
     _items
       ..clear()
@@ -123,12 +93,20 @@ class InMemoryShoppingRepository implements ShoppingRepository {
     String itemId,
     double quantity,
     String unit,
-    double actualPrice,
-  ) async {
+    double actualPrice, {
+    bool? isPurchased,
+  }) async {
     final index = _items.indexWhere((item) => item.id == itemId);
-    if (index == -1) return;
+    if (index == -1) throw StateError('El artículo ya no existe');
 
+    validateItem(
+      quantity,
+      unit,
+      actualPrice,
+      purchased: isPurchased ?? _items[index].isPurchased,
+    );
     _items[index] = _items[index].copyWith(
+      isPurchased: isPurchased,
       quantity: quantity,
       unit: unit,
       actualPrice: actualPrice,
@@ -142,8 +120,10 @@ class InMemoryShoppingRepository implements ShoppingRepository {
     String storeName,
     String notes,
   ) async {
+    validateTotal(total);
+    if (_items.isEmpty) throw StateError('La lista está vacía');
     final summary = PurchaseSummary(
-      id: 'purchase-${DateTime.now().millisecondsSinceEpoch}',
+      id: newShoppingId('purchase'),
       createdAt: DateTime.now(),
       total: total,
       foundItems: _items.where((item) => item.isPurchased).toList(),
@@ -152,17 +132,22 @@ class InMemoryShoppingRepository implements ShoppingRepository {
       notes: notes,
     );
     _history.insert(0, summary);
+    _items.clear();
     return summary;
   }
 
   @override
   Future<void> togglePurchased(String itemId) async {
     final index = _items.indexWhere((item) => item.id == itemId);
-    if (index == -1) return;
+    if (index == -1) throw StateError('El artículo ya no existe');
 
-    _items[index] = _items[index].copyWith(
-      isPurchased: !_items[index].isPurchased,
-      isNew: false,
+    final item = _items[index];
+    await updateItemDetails(
+      item.id,
+      item.quantity,
+      item.unit,
+      item.actualPrice,
+      isPurchased: !item.isPurchased,
     );
   }
 }

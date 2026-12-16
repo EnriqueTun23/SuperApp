@@ -22,6 +22,7 @@ class ShoppingItem {
   final bool isNew;
 
   ShoppingItem copyWith({
+    Product? product,
     double? quantity,
     String? unit,
     double? actualPrice,
@@ -31,7 +32,7 @@ class ShoppingItem {
   }) {
     return ShoppingItem(
       id: id,
-      product: product,
+      product: product ?? this.product,
       quantity: quantity ?? this.quantity,
       unit: unit ?? this.unit,
       actualPrice: actualPrice ?? this.actualPrice,

@@ -1,4 +1,4 @@
-import 'dart:convert';
+import '../atoms/product_image.dart';
 
 import 'package:flutter/material.dart';
 
@@ -34,9 +34,11 @@ class PurchaseSummaryGroup extends StatelessWidget {
             children: [
               Icon(Icons.check_circle_outline, color: color, size: 18),
               const SizedBox(width: 8),
-              Text(
-                '$title (${items.length})',
-                style: TextStyle(color: color, fontWeight: FontWeight.w800),
+              Expanded(
+                child: Text(
+                  '$title (${items.length})',
+                  style: TextStyle(color: color, fontWeight: FontWeight.w800),
+                ),
               ),
             ],
           ),
@@ -50,20 +52,10 @@ class PurchaseSummaryGroup extends StatelessWidget {
                 child: ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  leading: item.product.imageBase64 == null
-                      ? Text(
-                          item.product.icon,
-                          style: const TextStyle(fontSize: 24),
-                        )
-                      : ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: Image.memory(
-                            base64Decode(item.product.imageBase64!),
-                            width: 34,
-                            height: 34,
-                            fit: BoxFit.cover,
-                          ),
-                        ),
+                  leading: ProductImage(
+                    icon: item.product.icon,
+                    imageBase64: item.product.imageBase64,
+                  ),
                   title: Text(item.product.name),
                   subtitle: Text(_formatQuantity(item)),
                   trailing: showPrices

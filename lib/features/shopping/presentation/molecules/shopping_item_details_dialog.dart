@@ -1,3 +1,4 @@
+import '../../domain/shopping_validation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -70,12 +71,14 @@ class _ShoppingItemDetailsDialogState
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(widget.item.product.name),
+      scrollable: true,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           TextField(
+            key: const ValueKey('item-quantity'),
             controller: _quantityController,
-            keyboardType: TextInputType.number,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
               labelText: 'Cantidad',
               errorText: _quantityError,
@@ -83,8 +86,9 @@ class _ShoppingItemDetailsDialogState
           ),
           const SizedBox(height: 16),
           TextField(
+            key: const ValueKey('item-price'),
             controller: _priceController,
-            keyboardType: TextInputType.number,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
               labelText: 'Precio en tienda',
               prefixText: '\$',
@@ -111,16 +115,22 @@ class _ShoppingItemDetailsDialogState
   }
 
   void _save() {
-    final quantity = _parseNumber(_quantityController.text);
-    final price = _parseNumber(_priceController.text);
+    final quantity = parseShoppingNumber(_quantityController.text);
+    final price = parseShoppingNumber(_priceController.text);
     final hasQuantity = quantity != null && quantity > 0;
     final hasPrice = price != null && price > 0;
 
-    if (!hasQuantity || (widget.requirePrice && !hasPrice)) {
+    if (!hasQuantity ||
+        (widget.requirePrice && !hasPrice) ||
+        (!widget.requirePrice &&
+            _priceController.text.isNotEmpty &&
+            price == null)) {
       setState(() {
         _quantityError = hasQuantity ? null : 'Revisa cantidad';
         _priceError = widget.requirePrice && !hasPrice
             ? 'Agrega el precio'
+            : price == null && _priceController.text.isNotEmpty
+            ? 'Revisa el precio'
             : null;
       });
       return;
@@ -132,11 +142,7 @@ class _ShoppingItemDetailsDialogState
   }
 }
 
-double? _parseNumber(String value) {
-  return double.tryParse(value.trim().replaceAll(',', '.'));
-}
-
 String _formatQuantity(double value) {
   if (value == value.roundToDouble()) return value.toInt().toString();
-  return value.toStringAsFixed(1);
+  return value.toString();
 }

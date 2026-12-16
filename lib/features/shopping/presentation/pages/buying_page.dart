@@ -31,52 +31,72 @@ class BuyingPage extends StatelessWidget {
               ? 0.0
               : controller.purchasedCount / controller.items.length;
 
-          return ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              Text(
-                '${controller.purchasedCount} de ${controller.items.length} comprados',
-              ),
-              const SizedBox(height: 10),
-              LinearProgressIndicator(
-                value: progress,
-                minHeight: 6,
-                borderRadius: BorderRadius.circular(999),
-                backgroundColor: Colors.white.withValues(alpha: 0.08),
-              ),
-              const SizedBox(height: 28),
-              Text(
-                'Por comprar',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 12),
-              ...controller.items.map(
-                (item) => Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: ProductTile(
-                    item: item,
-                    onToggle: () => _toggleItem(context, item),
-                  ),
+          return CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.all(20),
+                sliver: SliverList.list(
+                  children: [
+                    Text(
+                      '${controller.purchasedCount} de ${controller.items.length} comprados',
+                    ),
+                    const SizedBox(height: 10),
+                    LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 6,
+                      borderRadius: BorderRadius.circular(999),
+                      backgroundColor: Colors.white.withValues(alpha: 0.08),
+                    ),
+                    const SizedBox(height: 28),
+                    Text(
+                      'Por comprar',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                 ),
               ),
-              const SizedBox(height: 24),
-              PrimaryButton(
-                label: 'Finalizar compra',
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const SummaryPage(),
-                    ),
-                  );
-                },
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                sliver: SliverList.builder(
+                  itemCount: controller.items.length,
+                  itemBuilder: (context, index) {
+                    final item = controller.items[index];
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: ProductTile(
+                        item: item,
+                        onToggle: () => _toggleItem(context, item),
+                      ),
+                    );
+                  },
+                ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                'Marca cada articulo mientras lo pones en el carrito.',
-                textAlign: TextAlign.center,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: AppTheme.mutedText),
+              SliverPadding(
+                padding: const EdgeInsets.all(20),
+                sliver: SliverList.list(
+                  children: [
+                    const SizedBox(height: 24),
+                    PrimaryButton(
+                      label: 'Finalizar compra',
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const SummaryPage(),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Marca cada articulo mientras lo pones en el carrito.',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppTheme.mutedText,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           );
@@ -99,12 +119,11 @@ class BuyingPage extends StatelessWidget {
     );
     if (details == null) return;
 
-    await controller.updateItemDetails(
+    await controller.purchaseItem(
       item.id,
       details.quantity,
       item.unit,
       details.actualPrice,
     );
-    await controller.togglePurchased(item.id);
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'features/shopping/presentation/organisms/shopping_status.dart';
 import 'package:flutter/material.dart';
 
 import 'core/theme/app_theme.dart';
@@ -27,7 +29,7 @@ void main() {
     ClearCurrentPurchase(repository),
   );
 
-  runApp(SuperMercadoApp(controller: controller));
+  runApp(_OwnedApp(controller: controller, database: database));
 }
 
 class SuperMercadoApp extends StatelessWidget {
@@ -43,8 +45,30 @@ class SuperMercadoApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         title: 'Super Mercado',
         theme: AppTheme.dark(),
+        builder: (context, child) => ShoppingStatus(child: child!),
         home: const AppShell(),
       ),
     );
   }
+}
+
+class _OwnedApp extends StatefulWidget {
+  const _OwnedApp({required this.controller, required this.database});
+  final ShoppingController controller;
+  final AppDatabase database;
+  @override
+  State<_OwnedApp> createState() => _OwnedAppState();
+}
+
+class _OwnedAppState extends State<_OwnedApp> {
+  @override
+  void dispose() {
+    widget.controller.dispose();
+    unawaited(widget.database.close());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      SuperMercadoApp(controller: widget.controller);
 }

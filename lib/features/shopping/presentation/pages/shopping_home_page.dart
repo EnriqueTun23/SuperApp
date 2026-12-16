@@ -13,8 +13,27 @@ import '../organisms/list_section.dart';
 import 'add_product_page.dart';
 import 'buying_page.dart';
 
-class ShoppingHomePage extends StatelessWidget {
+class ShoppingHomePage extends StatefulWidget {
   const ShoppingHomePage({super.key});
+
+  @override
+  State<ShoppingHomePage> createState() => _ShoppingHomePageState();
+}
+
+class _ShoppingHomePageState extends State<ShoppingHomePage> {
+  final _searchController = TextEditingController();
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final query = ShoppingScope.of(context).query;
+    if (_searchController.text != query) _searchController.text = query;
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,11 +51,12 @@ class ShoppingHomePage extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Text(
-                          'Mi Lista',
-                          style: Theme.of(context).textTheme.headlineMedium,
+                        Expanded(
+                          child: Text(
+                            'Mi Lista',
+                            style: Theme.of(context).textTheme.headlineMedium,
+                          ),
                         ),
-                        const Spacer(),
                         RoundIconButton(
                           icon: Icons.settings_outlined,
                           tooltip: 'Ajustes',
@@ -47,7 +67,8 @@ class ShoppingHomePage extends StatelessWidget {
                     ),
                     const SizedBox(height: 18),
                     AppSearchField(
-                      hint: 'Agregar articulo...',
+                      hint: 'Buscar en mi lista...',
+                      controller: _searchController,
                       onChanged: controller.setQuery,
                       trailing: Padding(
                         padding: const EdgeInsets.all(6),
@@ -61,7 +82,7 @@ class ShoppingHomePage extends StatelessWidget {
                     ),
                     const SizedBox(height: 14),
                     SizedBox(
-                      height: 42,
+                      height: MediaQuery.textScalerOf(context).scale(22) + 20,
                       child: ListView.separated(
                         scrollDirection: Axis.horizontal,
                         itemCount: controller.categories.length,
@@ -83,10 +104,14 @@ class ShoppingHomePage extends StatelessWidget {
             ),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-              sliver: SliverList(
-                delegate: SliverChildListDelegate([
-                  const SizedBox(height: 14),
-                  _PurchasedTotal(total: controller.suggestedTotal),
+              sliver: SliverMainAxisGroup(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: _PurchasedTotal(total: controller.suggestedTotal),
+                    ),
+                  ),
                   ListSection(
                     title: 'Por comprar',
                     items: controller.pendingItems,
@@ -115,29 +140,34 @@ class ShoppingHomePage extends StatelessWidget {
                         '¿Quieres regresar "${item.product.name}" a Por comprar?',
                     showPrice: true,
                   ),
-                  const SizedBox(height: 12),
-                  PrimaryButton(
-                    label: 'Ir a comprar',
-                    icon: Icons.shopping_cart_outlined,
-                    onPressed: controller.items.isEmpty
-                        ? null
-                        : () {
-                            Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => const BuyingPage(),
-                              ),
-                            );
-                          },
+                  SliverToBoxAdapter(
+                    child: Column(
+                      children: [
+                        const SizedBox(height: 12),
+                        PrimaryButton(
+                          label: 'Ir a comprar',
+                          icon: Icons.shopping_cart_outlined,
+                          onPressed: controller.items.isEmpty
+                              ? null
+                              : () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => const BuyingPage(),
+                                    ),
+                                  );
+                                },
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          'Flujo: agrega articulos, marca lo comprado y guarda el resumen.',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: AppTheme.mutedText),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'Flujo: agrega articulos, marca lo comprado y guarda el resumen.',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodySmall?.copyWith(color: AppTheme.mutedText),
-                  ),
-                ]),
+                ],
               ),
             ),
           ],
@@ -166,13 +196,12 @@ class ShoppingHomePage extends StatelessWidget {
     );
     if (details == null) return;
 
-    await controller.updateItemDetails(
+    await controller.purchaseItem(
       item.id,
       details.quantity,
       item.unit,
       details.actualPrice,
     );
-    await controller.togglePurchased(item.id);
   }
 
   Future<void> _deleteItem(BuildContext context, ShoppingItem item) async {
@@ -226,19 +255,19 @@ class _PurchasedTotal extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: Colors.white.withValues(alpha: 0.04)),
       ),
-      child: Row(
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           const Icon(
             Icons.payments_outlined,
             color: AppTheme.primary,
             size: 22,
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Gastado hasta ahora',
-              style: textTheme.bodyMedium?.copyWith(color: AppTheme.mutedText),
-            ),
+          Text(
+            'Gastado hasta ahora',
+            style: textTheme.bodyMedium?.copyWith(color: AppTheme.mutedText),
           ),
           Text(
             '\$${total.toStringAsFixed(2)}',

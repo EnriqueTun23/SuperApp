@@ -1,15 +1,16 @@
 import 'shopping_item.dart';
 
 class PurchaseSummary {
-  const PurchaseSummary({
+  PurchaseSummary({
     required this.id,
     required this.createdAt,
     required this.total,
-    required this.foundItems,
-    required this.missingItems,
+    required List<ShoppingItem> foundItems,
+    required List<ShoppingItem> missingItems,
     this.storeName = 'Otro',
     this.notes = '',
-  });
+  }) : foundItems = List.unmodifiable(foundItems),
+       missingItems = List.unmodifiable(missingItems);
 
   final String id;
   final DateTime createdAt;

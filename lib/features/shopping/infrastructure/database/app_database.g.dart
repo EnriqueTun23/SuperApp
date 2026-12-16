@@ -690,6 +690,18 @@ class $ShoppingItemsTable extends ShoppingItems
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -701,6 +713,7 @@ class $ShoppingItemsTable extends ShoppingItems
     isPurchased,
     isNew,
     createdAt,
+    position,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -781,6 +794,12 @@ class $ShoppingItemsTable extends ShoppingItems
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    }
     return context;
   }
 
@@ -826,6 +845,10 @@ class $ShoppingItemsTable extends ShoppingItems
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
       )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
     );
   }
 
@@ -845,6 +868,7 @@ class ShoppingItemRow extends DataClass implements Insertable<ShoppingItemRow> {
   final bool isPurchased;
   final bool isNew;
   final DateTime createdAt;
+  final int position;
   const ShoppingItemRow({
     required this.id,
     required this.productId,
@@ -855,6 +879,7 @@ class ShoppingItemRow extends DataClass implements Insertable<ShoppingItemRow> {
     required this.isPurchased,
     required this.isNew,
     required this.createdAt,
+    required this.position,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -868,6 +893,7 @@ class ShoppingItemRow extends DataClass implements Insertable<ShoppingItemRow> {
     map['is_purchased'] = Variable<bool>(isPurchased);
     map['is_new'] = Variable<bool>(isNew);
     map['created_at'] = Variable<DateTime>(createdAt);
+    map['position'] = Variable<int>(position);
     return map;
   }
 
@@ -882,6 +908,7 @@ class ShoppingItemRow extends DataClass implements Insertable<ShoppingItemRow> {
       isPurchased: Value(isPurchased),
       isNew: Value(isNew),
       createdAt: Value(createdAt),
+      position: Value(position),
     );
   }
 
@@ -900,6 +927,7 @@ class ShoppingItemRow extends DataClass implements Insertable<ShoppingItemRow> {
       isPurchased: serializer.fromJson<bool>(json['isPurchased']),
       isNew: serializer.fromJson<bool>(json['isNew']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      position: serializer.fromJson<int>(json['position']),
     );
   }
   @override
@@ -915,6 +943,7 @@ class ShoppingItemRow extends DataClass implements Insertable<ShoppingItemRow> {
       'isPurchased': serializer.toJson<bool>(isPurchased),
       'isNew': serializer.toJson<bool>(isNew),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'position': serializer.toJson<int>(position),
     };
   }
 
@@ -928,6 +957,7 @@ class ShoppingItemRow extends DataClass implements Insertable<ShoppingItemRow> {
     bool? isPurchased,
     bool? isNew,
     DateTime? createdAt,
+    int? position,
   }) => ShoppingItemRow(
     id: id ?? this.id,
     productId: productId ?? this.productId,
@@ -938,6 +968,7 @@ class ShoppingItemRow extends DataClass implements Insertable<ShoppingItemRow> {
     isPurchased: isPurchased ?? this.isPurchased,
     isNew: isNew ?? this.isNew,
     createdAt: createdAt ?? this.createdAt,
+    position: position ?? this.position,
   );
   ShoppingItemRow copyWithCompanion(ShoppingItemsCompanion data) {
     return ShoppingItemRow(
@@ -954,6 +985,7 @@ class ShoppingItemRow extends DataClass implements Insertable<ShoppingItemRow> {
           : this.isPurchased,
       isNew: data.isNew.present ? data.isNew.value : this.isNew,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      position: data.position.present ? data.position.value : this.position,
     );
   }
 
@@ -968,7 +1000,8 @@ class ShoppingItemRow extends DataClass implements Insertable<ShoppingItemRow> {
           ..write('note: $note, ')
           ..write('isPurchased: $isPurchased, ')
           ..write('isNew: $isNew, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('position: $position')
           ..write(')'))
         .toString();
   }
@@ -984,6 +1017,7 @@ class ShoppingItemRow extends DataClass implements Insertable<ShoppingItemRow> {
     isPurchased,
     isNew,
     createdAt,
+    position,
   );
   @override
   bool operator ==(Object other) =>
@@ -997,7 +1031,8 @@ class ShoppingItemRow extends DataClass implements Insertable<ShoppingItemRow> {
           other.note == this.note &&
           other.isPurchased == this.isPurchased &&
           other.isNew == this.isNew &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.position == this.position);
 }
 
 class ShoppingItemsCompanion extends UpdateCompanion<ShoppingItemRow> {
@@ -1010,6 +1045,7 @@ class ShoppingItemsCompanion extends UpdateCompanion<ShoppingItemRow> {
   final Value<bool> isPurchased;
   final Value<bool> isNew;
   final Value<DateTime> createdAt;
+  final Value<int> position;
   final Value<int> rowid;
   const ShoppingItemsCompanion({
     this.id = const Value.absent(),
@@ -1021,6 +1057,7 @@ class ShoppingItemsCompanion extends UpdateCompanion<ShoppingItemRow> {
     this.isPurchased = const Value.absent(),
     this.isNew = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.position = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ShoppingItemsCompanion.insert({
@@ -1033,6 +1070,7 @@ class ShoppingItemsCompanion extends UpdateCompanion<ShoppingItemRow> {
     this.isPurchased = const Value.absent(),
     this.isNew = const Value.absent(),
     required DateTime createdAt,
+    this.position = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        productId = Value(productId),
@@ -1049,6 +1087,7 @@ class ShoppingItemsCompanion extends UpdateCompanion<ShoppingItemRow> {
     Expression<bool>? isPurchased,
     Expression<bool>? isNew,
     Expression<DateTime>? createdAt,
+    Expression<int>? position,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1061,6 +1100,7 @@ class ShoppingItemsCompanion extends UpdateCompanion<ShoppingItemRow> {
       if (isPurchased != null) 'is_purchased': isPurchased,
       if (isNew != null) 'is_new': isNew,
       if (createdAt != null) 'created_at': createdAt,
+      if (position != null) 'position': position,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1075,6 +1115,7 @@ class ShoppingItemsCompanion extends UpdateCompanion<ShoppingItemRow> {
     Value<bool>? isPurchased,
     Value<bool>? isNew,
     Value<DateTime>? createdAt,
+    Value<int>? position,
     Value<int>? rowid,
   }) {
     return ShoppingItemsCompanion(
@@ -1087,6 +1128,7 @@ class ShoppingItemsCompanion extends UpdateCompanion<ShoppingItemRow> {
       isPurchased: isPurchased ?? this.isPurchased,
       isNew: isNew ?? this.isNew,
       createdAt: createdAt ?? this.createdAt,
+      position: position ?? this.position,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1121,6 +1163,9 @@ class ShoppingItemsCompanion extends UpdateCompanion<ShoppingItemRow> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1139,6 +1184,7 @@ class ShoppingItemsCompanion extends UpdateCompanion<ShoppingItemRow> {
           ..write('isPurchased: $isPurchased, ')
           ..write('isNew: $isNew, ')
           ..write('createdAt: $createdAt, ')
+          ..write('position: $position, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1539,9 +1585,17 @@ class $PurchaseSummaryItemsTable extends PurchaseSummaryItems
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'REFERENCES products (id)',
-    ),
+  );
+  static const VerificationMeta _productSnapshotMeta = const VerificationMeta(
+    'productSnapshot',
+  );
+  @override
+  late final GeneratedColumn<String> productSnapshot = GeneratedColumn<String>(
+    'product_snapshot',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
   );
   static const VerificationMeta _quantityMeta = const VerificationMeta(
     'quantity',
@@ -1604,6 +1658,7 @@ class $PurchaseSummaryItemsTable extends PurchaseSummaryItems
     id,
     summaryId,
     productId,
+    productSnapshot,
     quantity,
     unit,
     actualPrice,
@@ -1642,6 +1697,17 @@ class $PurchaseSummaryItemsTable extends PurchaseSummaryItems
       );
     } else if (isInserting) {
       context.missing(_productIdMeta);
+    }
+    if (data.containsKey('product_snapshot')) {
+      context.handle(
+        _productSnapshotMeta,
+        productSnapshot.isAcceptableOrUnknown(
+          data['product_snapshot']!,
+          _productSnapshotMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_productSnapshotMeta);
     }
     if (data.containsKey('quantity')) {
       context.handle(
@@ -1706,6 +1772,10 @@ class $PurchaseSummaryItemsTable extends PurchaseSummaryItems
         DriftSqlType.string,
         data['${effectivePrefix}product_id'],
       )!,
+      productSnapshot: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}product_snapshot'],
+      )!,
       quantity: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}quantity'],
@@ -1740,6 +1810,7 @@ class PurchaseSummaryItemRow extends DataClass
   final String id;
   final String summaryId;
   final String productId;
+  final String productSnapshot;
   final double quantity;
   final String unit;
   final double actualPrice;
@@ -1749,6 +1820,7 @@ class PurchaseSummaryItemRow extends DataClass
     required this.id,
     required this.summaryId,
     required this.productId,
+    required this.productSnapshot,
     required this.quantity,
     required this.unit,
     required this.actualPrice,
@@ -1761,6 +1833,7 @@ class PurchaseSummaryItemRow extends DataClass
     map['id'] = Variable<String>(id);
     map['summary_id'] = Variable<String>(summaryId);
     map['product_id'] = Variable<String>(productId);
+    map['product_snapshot'] = Variable<String>(productSnapshot);
     map['quantity'] = Variable<double>(quantity);
     map['unit'] = Variable<String>(unit);
     map['actual_price'] = Variable<double>(actualPrice);
@@ -1774,6 +1847,7 @@ class PurchaseSummaryItemRow extends DataClass
       id: Value(id),
       summaryId: Value(summaryId),
       productId: Value(productId),
+      productSnapshot: Value(productSnapshot),
       quantity: Value(quantity),
       unit: Value(unit),
       actualPrice: Value(actualPrice),
@@ -1791,6 +1865,7 @@ class PurchaseSummaryItemRow extends DataClass
       id: serializer.fromJson<String>(json['id']),
       summaryId: serializer.fromJson<String>(json['summaryId']),
       productId: serializer.fromJson<String>(json['productId']),
+      productSnapshot: serializer.fromJson<String>(json['productSnapshot']),
       quantity: serializer.fromJson<double>(json['quantity']),
       unit: serializer.fromJson<String>(json['unit']),
       actualPrice: serializer.fromJson<double>(json['actualPrice']),
@@ -1805,6 +1880,7 @@ class PurchaseSummaryItemRow extends DataClass
       'id': serializer.toJson<String>(id),
       'summaryId': serializer.toJson<String>(summaryId),
       'productId': serializer.toJson<String>(productId),
+      'productSnapshot': serializer.toJson<String>(productSnapshot),
       'quantity': serializer.toJson<double>(quantity),
       'unit': serializer.toJson<String>(unit),
       'actualPrice': serializer.toJson<double>(actualPrice),
@@ -1817,6 +1893,7 @@ class PurchaseSummaryItemRow extends DataClass
     String? id,
     String? summaryId,
     String? productId,
+    String? productSnapshot,
     double? quantity,
     String? unit,
     double? actualPrice,
@@ -1826,6 +1903,7 @@ class PurchaseSummaryItemRow extends DataClass
     id: id ?? this.id,
     summaryId: summaryId ?? this.summaryId,
     productId: productId ?? this.productId,
+    productSnapshot: productSnapshot ?? this.productSnapshot,
     quantity: quantity ?? this.quantity,
     unit: unit ?? this.unit,
     actualPrice: actualPrice ?? this.actualPrice,
@@ -1837,6 +1915,9 @@ class PurchaseSummaryItemRow extends DataClass
       id: data.id.present ? data.id.value : this.id,
       summaryId: data.summaryId.present ? data.summaryId.value : this.summaryId,
       productId: data.productId.present ? data.productId.value : this.productId,
+      productSnapshot: data.productSnapshot.present
+          ? data.productSnapshot.value
+          : this.productSnapshot,
       quantity: data.quantity.present ? data.quantity.value : this.quantity,
       unit: data.unit.present ? data.unit.value : this.unit,
       actualPrice: data.actualPrice.present
@@ -1855,6 +1936,7 @@ class PurchaseSummaryItemRow extends DataClass
           ..write('id: $id, ')
           ..write('summaryId: $summaryId, ')
           ..write('productId: $productId, ')
+          ..write('productSnapshot: $productSnapshot, ')
           ..write('quantity: $quantity, ')
           ..write('unit: $unit, ')
           ..write('actualPrice: $actualPrice, ')
@@ -1869,6 +1951,7 @@ class PurchaseSummaryItemRow extends DataClass
     id,
     summaryId,
     productId,
+    productSnapshot,
     quantity,
     unit,
     actualPrice,
@@ -1882,6 +1965,7 @@ class PurchaseSummaryItemRow extends DataClass
           other.id == this.id &&
           other.summaryId == this.summaryId &&
           other.productId == this.productId &&
+          other.productSnapshot == this.productSnapshot &&
           other.quantity == this.quantity &&
           other.unit == this.unit &&
           other.actualPrice == this.actualPrice &&
@@ -1894,6 +1978,7 @@ class PurchaseSummaryItemsCompanion
   final Value<String> id;
   final Value<String> summaryId;
   final Value<String> productId;
+  final Value<String> productSnapshot;
   final Value<double> quantity;
   final Value<String> unit;
   final Value<double> actualPrice;
@@ -1904,6 +1989,7 @@ class PurchaseSummaryItemsCompanion
     this.id = const Value.absent(),
     this.summaryId = const Value.absent(),
     this.productId = const Value.absent(),
+    this.productSnapshot = const Value.absent(),
     this.quantity = const Value.absent(),
     this.unit = const Value.absent(),
     this.actualPrice = const Value.absent(),
@@ -1915,6 +2001,7 @@ class PurchaseSummaryItemsCompanion
     required String id,
     required String summaryId,
     required String productId,
+    required String productSnapshot,
     required double quantity,
     required String unit,
     this.actualPrice = const Value.absent(),
@@ -1924,6 +2011,7 @@ class PurchaseSummaryItemsCompanion
   }) : id = Value(id),
        summaryId = Value(summaryId),
        productId = Value(productId),
+       productSnapshot = Value(productSnapshot),
        quantity = Value(quantity),
        unit = Value(unit),
        wasPurchased = Value(wasPurchased);
@@ -1931,6 +2019,7 @@ class PurchaseSummaryItemsCompanion
     Expression<String>? id,
     Expression<String>? summaryId,
     Expression<String>? productId,
+    Expression<String>? productSnapshot,
     Expression<double>? quantity,
     Expression<String>? unit,
     Expression<double>? actualPrice,
@@ -1942,6 +2031,7 @@ class PurchaseSummaryItemsCompanion
       if (id != null) 'id': id,
       if (summaryId != null) 'summary_id': summaryId,
       if (productId != null) 'product_id': productId,
+      if (productSnapshot != null) 'product_snapshot': productSnapshot,
       if (quantity != null) 'quantity': quantity,
       if (unit != null) 'unit': unit,
       if (actualPrice != null) 'actual_price': actualPrice,
@@ -1955,6 +2045,7 @@ class PurchaseSummaryItemsCompanion
     Value<String>? id,
     Value<String>? summaryId,
     Value<String>? productId,
+    Value<String>? productSnapshot,
     Value<double>? quantity,
     Value<String>? unit,
     Value<double>? actualPrice,
@@ -1966,6 +2057,7 @@ class PurchaseSummaryItemsCompanion
       id: id ?? this.id,
       summaryId: summaryId ?? this.summaryId,
       productId: productId ?? this.productId,
+      productSnapshot: productSnapshot ?? this.productSnapshot,
       quantity: quantity ?? this.quantity,
       unit: unit ?? this.unit,
       actualPrice: actualPrice ?? this.actualPrice,
@@ -1986,6 +2078,9 @@ class PurchaseSummaryItemsCompanion
     }
     if (productId.present) {
       map['product_id'] = Variable<String>(productId.value);
+    }
+    if (productSnapshot.present) {
+      map['product_snapshot'] = Variable<String>(productSnapshot.value);
     }
     if (quantity.present) {
       map['quantity'] = Variable<double>(quantity.value);
@@ -2014,6 +2109,7 @@ class PurchaseSummaryItemsCompanion
           ..write('id: $id, ')
           ..write('summaryId: $summaryId, ')
           ..write('productId: $productId, ')
+          ..write('productSnapshot: $productSnapshot, ')
           ..write('quantity: $quantity, ')
           ..write('unit: $unit, ')
           ..write('actualPrice: $actualPrice, ')
@@ -2094,31 +2190,6 @@ final class $$ProductsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
-
-  static MultiTypedResultKey<
-    $PurchaseSummaryItemsTable,
-    List<PurchaseSummaryItemRow>
-  >
-  _purchaseSummaryItemsRefsTable(_$AppDatabase db) =>
-      MultiTypedResultKey.fromTable(
-        db.purchaseSummaryItems,
-        aliasName: 'products__id__purchase_summary_items__product_id',
-      );
-
-  $$PurchaseSummaryItemsTableProcessedTableManager
-  get purchaseSummaryItemsRefs {
-    final manager = $$PurchaseSummaryItemsTableTableManager(
-      $_db,
-      $_db.purchaseSummaryItems,
-    ).filter((f) => f.productId.id.sqlEquals($_itemColumn<String>('id')!));
-
-    final cache = $_typedResult.readTableOrNull(
-      _purchaseSummaryItemsRefsTable($_db),
-    );
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
-    );
-  }
 }
 
 class $$ProductsTableFilterComposer
@@ -2191,31 +2262,6 @@ class $$ProductsTableFilterComposer
           }) => $$ShoppingItemsTableFilterComposer(
             $db: $db,
             $table: $db.shoppingItems,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-
-  Expression<bool> purchaseSummaryItemsRefs(
-    Expression<bool> Function($$PurchaseSummaryItemsTableFilterComposer f) f,
-  ) {
-    final $$PurchaseSummaryItemsTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.id,
-      referencedTable: $db.purchaseSummaryItems,
-      getReferencedColumn: (t) => t.productId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$PurchaseSummaryItemsTableFilterComposer(
-            $db: $db,
-            $table: $db.purchaseSummaryItems,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -2349,32 +2395,6 @@ class $$ProductsTableAnnotationComposer
     );
     return f(composer);
   }
-
-  Expression<T> purchaseSummaryItemsRefs<T extends Object>(
-    Expression<T> Function($$PurchaseSummaryItemsTableAnnotationComposer a) f,
-  ) {
-    final $$PurchaseSummaryItemsTableAnnotationComposer composer =
-        $composerBuilder(
-          composer: this,
-          getCurrentColumn: (t) => t.id,
-          referencedTable: $db.purchaseSummaryItems,
-          getReferencedColumn: (t) => t.productId,
-          builder:
-              (
-                joinBuilder, {
-                $addJoinBuilderToRootComposer,
-                $removeJoinBuilderFromRootComposer,
-              }) => $$PurchaseSummaryItemsTableAnnotationComposer(
-                $db: $db,
-                $table: $db.purchaseSummaryItems,
-                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-                joinBuilder: joinBuilder,
-                $removeJoinBuilderFromRootComposer:
-                    $removeJoinBuilderFromRootComposer,
-              ),
-        );
-    return f(composer);
-  }
 }
 
 class $$ProductsTableTableManager
@@ -2390,10 +2410,7 @@ class $$ProductsTableTableManager
           $$ProductsTableUpdateCompanionBuilder,
           (ProductRow, $$ProductsTableReferences),
           ProductRow,
-          PrefetchHooks Function({
-            bool shoppingItemsRefs,
-            bool purchaseSummaryItemsRefs,
-          })
+          PrefetchHooks Function({bool shoppingItemsRefs})
         > {
   $$ProductsTableTableManager(_$AppDatabase db, $ProductsTable table)
     : super(
@@ -2462,63 +2479,37 @@ class $$ProductsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback:
-              ({shoppingItemsRefs = false, purchaseSummaryItemsRefs = false}) {
-                return PrefetchHooks(
-                  db: db,
-                  explicitlyWatchedTables: [
-                    if (shoppingItemsRefs) db.shoppingItems,
-                    if (purchaseSummaryItemsRefs) db.purchaseSummaryItems,
-                  ],
-                  addJoins: null,
-                  getPrefetchedDataCallback: (items) async {
-                    return [
-                      if (shoppingItemsRefs)
-                        await $_getPrefetchedData<
-                          ProductRow,
-                          $ProductsTable,
-                          ShoppingItemRow
-                        >(
-                          currentTable: table,
-                          referencedTable: $$ProductsTableReferences
-                              ._shoppingItemsRefsTable(db),
-                          managerFromTypedResult: (p0) =>
-                              $$ProductsTableReferences(
-                                db,
-                                table,
-                                p0,
-                              ).shoppingItemsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.productId == item.id,
-                              ),
-                          typedResults: items,
-                        ),
-                      if (purchaseSummaryItemsRefs)
-                        await $_getPrefetchedData<
-                          ProductRow,
-                          $ProductsTable,
-                          PurchaseSummaryItemRow
-                        >(
-                          currentTable: table,
-                          referencedTable: $$ProductsTableReferences
-                              ._purchaseSummaryItemsRefsTable(db),
-                          managerFromTypedResult: (p0) =>
-                              $$ProductsTableReferences(
-                                db,
-                                table,
-                                p0,
-                              ).purchaseSummaryItemsRefs,
-                          referencedItemsForCurrentItem:
-                              (item, referencedItems) => referencedItems.where(
-                                (e) => e.productId == item.id,
-                              ),
-                          typedResults: items,
-                        ),
-                    ];
-                  },
-                );
+          prefetchHooksCallback: ({shoppingItemsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [
+                if (shoppingItemsRefs) db.shoppingItems,
+              ],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (shoppingItemsRefs)
+                    await $_getPrefetchedData<
+                      ProductRow,
+                      $ProductsTable,
+                      ShoppingItemRow
+                    >(
+                      currentTable: table,
+                      referencedTable: $$ProductsTableReferences
+                          ._shoppingItemsRefsTable(db),
+                      managerFromTypedResult: (p0) => $$ProductsTableReferences(
+                        db,
+                        table,
+                        p0,
+                      ).shoppingItemsRefs,
+                      referencedItemsForCurrentItem: (item, referencedItems) =>
+                          referencedItems.where((e) => e.productId == item.id),
+                      typedResults: items,
+                    ),
+                ];
               },
+            );
+          },
         ),
       );
 }
@@ -2535,10 +2526,7 @@ typedef $$ProductsTableProcessedTableManager =
       $$ProductsTableUpdateCompanionBuilder,
       (ProductRow, $$ProductsTableReferences),
       ProductRow,
-      PrefetchHooks Function({
-        bool shoppingItemsRefs,
-        bool purchaseSummaryItemsRefs,
-      })
+      PrefetchHooks Function({bool shoppingItemsRefs})
     >;
 typedef $$ShoppingItemsTableCreateCompanionBuilder =
     ShoppingItemsCompanion Function({
@@ -2551,6 +2539,7 @@ typedef $$ShoppingItemsTableCreateCompanionBuilder =
       Value<bool> isPurchased,
       Value<bool> isNew,
       required DateTime createdAt,
+      Value<int> position,
       Value<int> rowid,
     });
 typedef $$ShoppingItemsTableUpdateCompanionBuilder =
@@ -2564,6 +2553,7 @@ typedef $$ShoppingItemsTableUpdateCompanionBuilder =
       Value<bool> isPurchased,
       Value<bool> isNew,
       Value<DateTime> createdAt,
+      Value<int> position,
       Value<int> rowid,
     });
 
@@ -2643,6 +2633,11 @@ class $$ShoppingItemsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$ProductsTableFilterComposer get productId {
     final $$ProductsTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -2716,6 +2711,11 @@ class $$ShoppingItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ProductsTableOrderingComposer get productId {
     final $$ProductsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -2776,6 +2776,9 @@ class $$ShoppingItemsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
 
   $$ProductsTableAnnotationComposer get productId {
     final $$ProductsTableAnnotationComposer composer = $composerBuilder(
@@ -2838,6 +2841,7 @@ class $$ShoppingItemsTableTableManager
                 Value<bool> isPurchased = const Value.absent(),
                 Value<bool> isNew = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<int> position = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ShoppingItemsCompanion(
                 id: id,
@@ -2849,6 +2853,7 @@ class $$ShoppingItemsTableTableManager
                 isPurchased: isPurchased,
                 isNew: isNew,
                 createdAt: createdAt,
+                position: position,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -2862,6 +2867,7 @@ class $$ShoppingItemsTableTableManager
                 Value<bool> isPurchased = const Value.absent(),
                 Value<bool> isNew = const Value.absent(),
                 required DateTime createdAt,
+                Value<int> position = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ShoppingItemsCompanion.insert(
                 id: id,
@@ -2873,6 +2879,7 @@ class $$ShoppingItemsTableTableManager
                 isPurchased: isPurchased,
                 isNew: isNew,
                 createdAt: createdAt,
+                position: position,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -3272,6 +3279,7 @@ typedef $$PurchaseSummaryItemsTableCreateCompanionBuilder =
       required String id,
       required String summaryId,
       required String productId,
+      required String productSnapshot,
       required double quantity,
       required String unit,
       Value<double> actualPrice,
@@ -3284,6 +3292,7 @@ typedef $$PurchaseSummaryItemsTableUpdateCompanionBuilder =
       Value<String> id,
       Value<String> summaryId,
       Value<String> productId,
+      Value<String> productSnapshot,
       Value<double> quantity,
       Value<String> unit,
       Value<double> actualPrice,
@@ -3323,23 +3332,6 @@ final class $$PurchaseSummaryItemsTableReferences
       manager.$state.copyWith(prefetchedData: [item]),
     );
   }
-
-  static $ProductsTable _productIdTable(_$AppDatabase db) => db.products
-      .createAlias('purchase_summary_items__product_id__products__id');
-
-  $$ProductsTableProcessedTableManager get productId {
-    final $_column = $_itemColumn<String>('product_id')!;
-
-    final manager = $$ProductsTableTableManager(
-      $_db,
-      $_db.products,
-    ).filter((f) => f.id.sqlEquals($_column));
-    final item = $_typedResult.readTableOrNull(_productIdTable($_db));
-    if (item == null) return manager;
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: [item]),
-    );
-  }
 }
 
 class $$PurchaseSummaryItemsTableFilterComposer
@@ -3353,6 +3345,16 @@ class $$PurchaseSummaryItemsTableFilterComposer
   });
   ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get productId => $composableBuilder(
+    column: $table.productId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get productSnapshot => $composableBuilder(
+    column: $table.productSnapshot,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3403,29 +3405,6 @@ class $$PurchaseSummaryItemsTableFilterComposer
     );
     return composer;
   }
-
-  $$ProductsTableFilterComposer get productId {
-    final $$ProductsTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.productId,
-      referencedTable: $db.products,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ProductsTableFilterComposer(
-            $db: $db,
-            $table: $db.products,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
 }
 
 class $$PurchaseSummaryItemsTableOrderingComposer
@@ -3439,6 +3418,16 @@ class $$PurchaseSummaryItemsTableOrderingComposer
   });
   ColumnOrderings<String> get id => $composableBuilder(
     column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get productId => $composableBuilder(
+    column: $table.productId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get productSnapshot => $composableBuilder(
+    column: $table.productSnapshot,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -3489,29 +3478,6 @@ class $$PurchaseSummaryItemsTableOrderingComposer
     );
     return composer;
   }
-
-  $$ProductsTableOrderingComposer get productId {
-    final $$ProductsTableOrderingComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.productId,
-      referencedTable: $db.products,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ProductsTableOrderingComposer(
-            $db: $db,
-            $table: $db.products,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
 }
 
 class $$PurchaseSummaryItemsTableAnnotationComposer
@@ -3525,6 +3491,14 @@ class $$PurchaseSummaryItemsTableAnnotationComposer
   });
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get productId =>
+      $composableBuilder(column: $table.productId, builder: (column) => column);
+
+  GeneratedColumn<String> get productSnapshot => $composableBuilder(
+    column: $table.productSnapshot,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<double> get quantity =>
       $composableBuilder(column: $table.quantity, builder: (column) => column);
@@ -3568,29 +3542,6 @@ class $$PurchaseSummaryItemsTableAnnotationComposer
         );
     return composer;
   }
-
-  $$ProductsTableAnnotationComposer get productId {
-    final $$ProductsTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.productId,
-      referencedTable: $db.products,
-      getReferencedColumn: (t) => t.id,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$ProductsTableAnnotationComposer(
-            $db: $db,
-            $table: $db.products,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return composer;
-  }
 }
 
 class $$PurchaseSummaryItemsTableTableManager
@@ -3606,7 +3557,7 @@ class $$PurchaseSummaryItemsTableTableManager
           $$PurchaseSummaryItemsTableUpdateCompanionBuilder,
           (PurchaseSummaryItemRow, $$PurchaseSummaryItemsTableReferences),
           PurchaseSummaryItemRow,
-          PrefetchHooks Function({bool summaryId, bool productId})
+          PrefetchHooks Function({bool summaryId})
         > {
   $$PurchaseSummaryItemsTableTableManager(
     _$AppDatabase db,
@@ -3632,6 +3583,7 @@ class $$PurchaseSummaryItemsTableTableManager
                 Value<String> id = const Value.absent(),
                 Value<String> summaryId = const Value.absent(),
                 Value<String> productId = const Value.absent(),
+                Value<String> productSnapshot = const Value.absent(),
                 Value<double> quantity = const Value.absent(),
                 Value<String> unit = const Value.absent(),
                 Value<double> actualPrice = const Value.absent(),
@@ -3642,6 +3594,7 @@ class $$PurchaseSummaryItemsTableTableManager
                 id: id,
                 summaryId: summaryId,
                 productId: productId,
+                productSnapshot: productSnapshot,
                 quantity: quantity,
                 unit: unit,
                 actualPrice: actualPrice,
@@ -3654,6 +3607,7 @@ class $$PurchaseSummaryItemsTableTableManager
                 required String id,
                 required String summaryId,
                 required String productId,
+                required String productSnapshot,
                 required double quantity,
                 required String unit,
                 Value<double> actualPrice = const Value.absent(),
@@ -3664,6 +3618,7 @@ class $$PurchaseSummaryItemsTableTableManager
                 id: id,
                 summaryId: summaryId,
                 productId: productId,
+                productSnapshot: productSnapshot,
                 quantity: quantity,
                 unit: unit,
                 actualPrice: actualPrice,
@@ -3679,7 +3634,7 @@ class $$PurchaseSummaryItemsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({summaryId = false, productId = false}) {
+          prefetchHooksCallback: ({summaryId = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [],
@@ -3714,21 +3669,6 @@ class $$PurchaseSummaryItemsTableTableManager
                               )
                               as T;
                     }
-                    if (productId) {
-                      state =
-                          state.withJoin(
-                                currentTable: table,
-                                currentColumn: table.productId,
-                                referencedTable:
-                                    $$PurchaseSummaryItemsTableReferences
-                                        ._productIdTable(db),
-                                referencedColumn:
-                                    $$PurchaseSummaryItemsTableReferences
-                                        ._productIdTable(db)
-                                        .id,
-                              )
-                              as T;
-                    }
 
                     return state;
                   },
@@ -3753,7 +3693,7 @@ typedef $$PurchaseSummaryItemsTableProcessedTableManager =
       $$PurchaseSummaryItemsTableUpdateCompanionBuilder,
       (PurchaseSummaryItemRow, $$PurchaseSummaryItemsTableReferences),
       PurchaseSummaryItemRow,
-      PrefetchHooks Function({bool summaryId, bool productId})
+      PrefetchHooks Function({bool summaryId})
     >;
 
 class $AppDatabaseManager {
