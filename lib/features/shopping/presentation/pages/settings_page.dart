@@ -41,7 +41,7 @@ class SettingsPage extends StatelessWidget {
                   final packageInfo = snapshot.data;
                   final versionText = packageInfo == null
                       ? 'Version'
-                      : 'Version ${packageInfo.version}+${packageInfo.buildNumber}';
+                      : 'Version ${packageInfo.version}';
 
                   return Text(
                     versionText,
