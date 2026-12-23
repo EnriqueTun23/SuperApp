@@ -54,6 +54,75 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('missing products stay in Mi Lista after saving a purchase', (
+    tester,
+  ) async {
+    final repository = InMemoryShoppingRepository();
+    final catalog = await repository.getCatalogProducts();
+    await repository.addItem(catalog.first, 1, 'pza', '');
+    await repository.addItem(catalog.last, 2, 'pza', 'pendiente');
+    final items = await repository.getShoppingList();
+    await repository.updateItemDetails(
+      items.first.id,
+      1,
+      'pza',
+      20,
+      isPurchased: true,
+    );
+    final controller = createController(repository);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(SuperMercadoApp(controller: controller));
+    await tester.pumpAndSettle();
+
+    for (final label in ['Ir a comprar', 'Finalizar compra']) {
+      await tester.scrollUntilVisible(
+        find.text(label),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+    await tester.scrollUntilVisible(
+      find.text('Articulos que NO hubo (1)'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    final missingGroup = find.byWidgetPredicate(
+      (widget) =>
+          widget is PurchaseSummaryGroup &&
+          widget.title == 'Articulos que NO hubo',
+    );
+    expect(
+      find.descendant(of: missingGroup, matching: find.text(catalog.last.name)),
+      findsOneWidget,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Guardar compra'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Guardar compra'));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 1200));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mi Lista'), findsOneWidget);
+    expect(find.byType(ProductTile), findsOneWidget);
+    final tile = tester.widget<ProductTile>(find.byType(ProductTile));
+    expect(tile.item.id, items.last.id);
+    expect(tile.item.isPurchased, isFalse);
+    expect(
+      controller.history.single.missingItems.single.product.id,
+      catalog.last.id,
+    );
+    expect(
+      controller.history.single.foundItems.single.product.id,
+      catalog.first.id,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   for (final size in [
     const Size(320, 640),
     const Size(600, 800),
@@ -224,7 +293,11 @@ void main() {
     await tester.tap(find.text('Guardar compra'));
     await tester.pumpAndSettle();
     expect(controller.history.single.total, 25.50);
-    expect(controller.items, isEmpty);
+    expect(controller.pendingItems.single.product.id, product.id);
+    expect(
+      controller.history.single.missingItems.single.product.id,
+      product.id,
+    );
   });
 
   testWidgets('slow dismissal never leaves a dismissed tile in the tree', (

@@ -201,7 +201,9 @@ class DriftShoppingRepository implements ShoppingRepository {
               ),
             );
       }
-      await _database.delete(_database.shoppingItems).go();
+      await (_database.delete(
+        _database.shoppingItems,
+      )..where((row) => row.isPurchased.equals(true))).go();
       return summary;
     });
   }

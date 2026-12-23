@@ -67,9 +67,19 @@ void main() {
       expect(controller.suggestedTotal, 25);
       expect(controller.purchasedCount, 1);
       expect(() => controller.items.clear(), throwsUnsupportedError);
+      controller.setQuery('sin coincidencias');
       expect(await controller.saveSummary(24.50, 'Tienda', ''), isTrue);
-      expect(controller.items, isEmpty);
+      expect(controller.items.map((item) => item.id), [
+        original[2].id,
+        original[1].id,
+      ]);
+      expect(controller.pendingItems, hasLength(2));
+      expect(controller.purchasedItems, isEmpty);
+      expect(controller.suggestedTotal, 0);
+      expect(controller.selectedCategory, 'Todos');
+      expect(controller.query, isEmpty);
       expect(controller.history.single.total, 24.50);
+      expect(controller.history.single.missingItems, hasLength(2));
     },
   );
 
@@ -113,9 +123,14 @@ void main() {
       addTearDown(controller.dispose);
       await waitForController(controller);
       await controller.addProduct(controller.catalog.first, 1, 'pza', '');
+      final missing = controller.items.single;
+      await controller.addProduct(controller.catalog.last, 1, 'pza', '');
+      await controller.purchaseItem(controller.items.last.id, 1, 'pza', 20);
       repository.failRead = true;
-      expect(await controller.saveSummary(0, 'Tienda', ''), isTrue);
-      expect(controller.items, isEmpty);
+      expect(await controller.saveSummary(20, 'Tienda', ''), isTrue);
+      expect(controller.items.single.id, missing.id);
+      expect(controller.pendingItems.single.id, missing.id);
+      expect(controller.purchasedItems, isEmpty);
       expect(controller.history, hasLength(1));
       expect(controller.error, isNotNull);
     },

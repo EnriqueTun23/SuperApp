@@ -132,7 +132,7 @@ class InMemoryShoppingRepository implements ShoppingRepository {
       notes: notes,
     );
     _history.insert(0, summary);
-    _items.clear();
+    _items.removeWhere((item) => item.isPurchased);
     return summary;
   }
 

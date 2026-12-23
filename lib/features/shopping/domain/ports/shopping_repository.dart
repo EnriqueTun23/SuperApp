@@ -26,7 +26,8 @@ abstract interface class ShoppingRepository {
   });
   Future<void> togglePurchased(String itemId);
 
-  /// Saves a historical snapshot and clears the current list atomically.
+  /// Saves a historical snapshot and removes only purchased items atomically.
+  /// Missing items remain in the current list for the next purchase.
   /// An empty list or a failed write leaves both history and the list unchanged.
   Future<PurchaseSummary> savePurchase(
     double total,

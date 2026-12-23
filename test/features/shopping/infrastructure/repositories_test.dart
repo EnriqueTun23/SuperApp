@@ -24,7 +24,7 @@ void main() {
       tearDown(() async => database?.close());
 
       test(
-        'save clears current list and preserves immutable history after catalog changes',
+        'save removes purchased items and preserves immutable history after catalog changes',
         () async {
           final product = (await repository.getCatalogProducts()).first;
           await repository.addItem(product, 1.25, 'kg', 'nota');
@@ -71,6 +71,72 @@ void main() {
       );
 
       test(
+        'save retains missing items in order and snapshots them independently',
+        () async {
+          final product = (await repository.getCatalogProducts()).first;
+          await repository.addItem(product, 1.25, 'kg', 'pendiente');
+          await repository.addItem(product, 1, 'pza', 'comprado');
+          await repository.addItem(product, 2, 'pza', 'otro pendiente');
+          final items = await repository.getShoppingList();
+          await repository.updateItemDetails(
+            items[1].id,
+            1,
+            'pza',
+            20,
+            isPurchased: true,
+          );
+
+          final summary = await repository.savePurchase(20, 'Tienda', '');
+          final pending = await repository.getShoppingList();
+          expect(pending.map((item) => item.id), [items[0].id, items[2].id]);
+          expect(pending.every((item) => !item.isPurchased), isTrue);
+          expect(pending.first.quantity, 1.25);
+          expect(pending.first.unit, 'kg');
+          expect(pending.first.note, 'pendiente');
+          expect(summary.foundItems.single.note, 'comprado');
+          expect(summary.missingItems.map((item) => item.note), [
+            'pendiente',
+            'otro pendiente',
+          ]);
+
+          await repository.updateItemDetails(
+            pending.first.id,
+            3,
+            'kg',
+            10,
+            isPurchased: true,
+          );
+          await repository.savePurchase(30, 'Otra tienda', '');
+          final original = (await repository.getHistory()).firstWhere(
+            (purchase) => purchase.id == summary.id,
+          );
+          final historicalMissing = original.missingItems.firstWhere(
+            (item) => item.note == 'pendiente',
+          );
+          expect(historicalMissing.isPurchased, isFalse);
+          expect(historicalMissing.quantity, 1.25);
+          expect(historicalMissing.actualPrice, 0);
+          expect((await repository.getShoppingList()).single.id, items[2].id);
+        },
+      );
+
+      test('save with no purchased items preserves the entire list', () async {
+        final product = (await repository.getCatalogProducts()).first;
+        await repository.addItem(product, 2, 'pza', 'pendiente');
+        final item = (await repository.getShoppingList()).single;
+
+        final summary = await repository.savePurchase(0, 'Tienda', '');
+
+        expect(summary.foundItems, isEmpty);
+        expect(summary.missingItems.single.product.id, product.id);
+        expect((await repository.getShoppingList()).single.id, item.id);
+        expect(
+          (await repository.getHistory()).single.missingItems,
+          hasLength(1),
+        );
+      });
+
+      test(
         'empty catalog stays empty and invalid quantities cannot be stored',
         () async {
           final catalog = await repository.getCatalogProducts();
@@ -106,26 +172,41 @@ void main() {
     });
   }
 
-  test('SQLite rolls back summary and list when clearing fails', () async {
-    final db = AppDatabase(NativeDatabase.memory());
-    addTearDown(db.close);
-    final repository = DriftShoppingRepository(db);
-    await repository.addItem(
-      (await repository.getCatalogProducts()).first,
-      1,
-      'pza',
-      '',
-    );
-    await db.customStatement(
-      "CREATE TRIGGER reject_clear BEFORE DELETE ON shopping_items BEGIN SELECT RAISE(ABORT, 'test failure'); END",
-    );
-    await expectLater(
-      repository.savePurchase(0, 'Tienda', ''),
-      throwsA(anything),
-    );
-    expect(await repository.getHistory(), isEmpty);
-    expect(await repository.getShoppingList(), hasLength(1));
-  });
+  test(
+    'SQLite rolls back summary and list when removing purchases fails',
+    () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final repository = DriftShoppingRepository(db);
+      await repository.addItem(
+        (await repository.getCatalogProducts()).first,
+        1,
+        'pza',
+        '',
+      );
+      final item = (await repository.getShoppingList()).single;
+      await repository.updateItemDetails(
+        item.id,
+        1,
+        'pza',
+        20,
+        isPurchased: true,
+      );
+      await repository.addItem(item.product, 2, 'pza', 'pendiente');
+      await db.customStatement(
+        "CREATE TRIGGER reject_clear BEFORE DELETE ON shopping_items BEGIN SELECT RAISE(ABORT, 'test failure'); END",
+      );
+      await expectLater(
+        repository.savePurchase(20, 'Tienda', ''),
+        throwsA(anything),
+      );
+      expect(await repository.getHistory(), isEmpty);
+      final items = await repository.getShoppingList();
+      expect(items, hasLength(2));
+      expect(items.first.isPurchased, isTrue);
+      expect(items.last.isPurchased, isFalse);
+    },
+  );
 
   test('order and empty catalog survive reopening a file', () async {
     final directory = await Directory.systemTemp.createTemp('shopping_test_');
@@ -145,6 +226,22 @@ void main() {
     db = AppDatabase(NativeDatabase(file));
     repository = DriftShoppingRepository(db);
     expect((await repository.getShoppingList()).map((item) => item.id), order);
+    await repository.updateItemDetails(
+      order[1],
+      1,
+      'pza',
+      20,
+      isPurchased: true,
+    );
+    await repository.savePurchase(20, 'Tienda', '');
+    await db.close();
+    db = AppDatabase(NativeDatabase(file));
+    repository = DriftShoppingRepository(db);
+    expect((await repository.getShoppingList()).map((item) => item.id), [
+      order[0],
+      order[2],
+    ]);
+    expect((await repository.getHistory()).single.missingItems, hasLength(2));
     for (final product in products) {
       await repository.deleteCatalogProduct(product.id);
     }

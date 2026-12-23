@@ -206,7 +206,7 @@ class ShoppingController extends ChangeNotifier {
       _run(() async {
         _lastSummary = await _savePurchase(total, storeName, notes);
         _history = [_lastSummary!, ..._history];
-        _items = [];
+        _items = _lastSummary!.missingItems.toList();
         _selectedCategory = 'Todos';
         _query = '';
       });
